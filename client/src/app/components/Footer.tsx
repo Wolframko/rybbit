@@ -205,6 +205,14 @@ export function Footer({ disabled = false }: FooterProps) {
               >
                 v{APP_VERSION}
               </Link>
+              <a
+                href="https://github.com/Wolframko/rybbit"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-neutral-700 dark:hover:text-neutral-300"
+              >
+                {t("Source code (AGPL-3.0)")}
+              </a>
             </div>
             <div className="flex items-center gap-4">
               <LanguageSwitcher />

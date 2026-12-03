@@ -17,6 +17,8 @@
 
 <a href="https://rybbit.com/" target="_blank">Rybbit</a> is the modern open source and privacy friendly alternative to Google Analytics. It takes only a couple minutes to setup and is super intuitive to use.
 
+> **Fork notice (GNU AGPL-3.0 §5, §13):** This repository (`https://github.com/Wolframko/rybbit`) is a modified fork of [rybbit-io/rybbit](https://github.com/rybbit-io/rybbit), modified on 2026-12-03 to add Russian UI localization (`ru`) and expose self-hosted UI entry points for Pages, Bots, Performance (Web Vitals), and Integrations. It remains licensed under the [GNU Affero General Public License v3.0](LICENSE.md), and the complete Corresponding Source is published in this repository.
+
 <p align="center">
   <a href="https://www.producthunt.com/products/rybbit?embed=true&utm_source=badge-top-post-badge&utm_medium=badge&utm_source=badge-rybbit" target="_blank">
     <img src="https://api.producthunt.com/widgets/embed-image/v1/top-post-badge.svg?post_id=1028220&theme=standard&period=daily" alt="Rybbit - Open Source Google Analytics Replacement | Product Hunt" width="250" height="54" />

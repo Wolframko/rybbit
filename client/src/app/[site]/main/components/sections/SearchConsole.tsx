@@ -12,6 +12,7 @@ import { Button } from "../../../../../components/ui/button";
 import { Card, CardContent, CardLoader } from "../../../../../components/ui/card";
 import { ScrollArea } from "../../../../../components/ui/scroll-area";
 import { useCanOnSite } from "../../../../../hooks/usePermissions";
+import { IS_CLOUD } from "../../../../../lib/const";
 import { formatter, getCountryName, truncateString } from "../../../../../lib/utils";
 import { CountryFlag } from "../../../components/shared/icons/CountryFlag";
 import { DeviceIcon } from "../../../components/shared/icons/Device";
@@ -165,6 +166,7 @@ export function SearchConsole() {
   );
 
   if (isLoadingConnection) {
+    if (!IS_CLOUD) return null;
     return (
       <Card className="h-[405px]">
         <CardLoader />
@@ -178,6 +180,10 @@ export function SearchConsole() {
   }
 
   const isConnected = connection?.connected;
+
+  if (!IS_CLOUD && !isConnected) {
+    return null;
+  }
 
   return (
     <Card className="h-[405px]">

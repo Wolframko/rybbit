@@ -1,7 +1,7 @@
 import { getRequestConfig } from "next-intl/server";
 import { cookies, headers } from "next/headers";
 
-const SUPPORTED_LOCALES = ["en", "de", "fr", "zh", "es", "pl", "it", "ko", "pt", "ja", "cs", "uk"] as const;
+const SUPPORTED_LOCALES = ["en", "de", "fr", "zh", "es", "pl", "it", "ko", "pt", "ja", "cs", "uk", "ru"] as const;
 type SupportedLocale = (typeof SUPPORTED_LOCALES)[number];
 
 function isSupportedLocale(locale: string): locale is SupportedLocale {
@@ -34,10 +34,14 @@ export default getRequestConfig(async () => {
 
   // Priority 1: NEXT_LOCALE cookie (user's explicit choice)
   const cookieLocale = cookieStore.get("NEXT_LOCALE")?.value;
+  const defaultLocale = process.env.DEFAULT_LOCALE;
   if (cookieLocale && isSupportedLocale(cookieLocale)) {
     locale = cookieLocale;
+  } else if (defaultLocale && isSupportedLocale(defaultLocale)) {
+    // Priority 2: DEFAULT_LOCALE server override (e.g. DEFAULT_LOCALE=ru)
+    locale = defaultLocale;
   } else {
-    // Priority 2: Accept-Language header (browser auto-detection)
+    // Priority 3: Accept-Language header (browser auto-detection)
     const acceptLanguage = headerStore.get("Accept-Language");
     if (acceptLanguage) {
       locale = getLocaleFromAcceptLanguage(acceptLanguage);

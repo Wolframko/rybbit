@@ -196,10 +196,13 @@ describe("CommandPalette", () => {
 
     expect(names).toContain("Sessions, rybbit.com");
     expect(names).toContain("Main, rybbit.com, Current");
-    // Cloud-only sections stay hidden on a self-hosted build, as in the sidebar;
-    // Query is available everywhere.
-    expect(names).not.toContain("Pages, rybbit.com");
+    // Analytics sections (Pages, Bots, Performance, Query) are available on self-hosted builds,
+    // while cloud-only billing stays hidden.
+    expect(names).toContain("Pages, rybbit.com");
+    expect(names).toContain("Bots, rybbit.com");
+    expect(names).toContain("Performance, rybbit.com");
     expect(names).toContain("Query, rybbit.com");
+    expect(names).not.toContain("Billing, Navigate");
     // The open site is not offered as a site to switch to.
     expect(names).toContain("Docs, docs.rybbit.com, Switch site");
     expect(names.some(name => name?.startsWith("rybbit.com"))).toBe(false);

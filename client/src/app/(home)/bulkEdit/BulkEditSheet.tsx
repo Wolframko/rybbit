@@ -100,10 +100,7 @@ export function BulkEditSheet({ open, onOpenChange, organizationId, sites, onApp
       title: t("Analytics Features"),
       rows: [
         { key: "sessionReplay", label: t("Session Replay"), plan: "Pro", blocked: replayBlocked },
-        // Web Vitals is a cloud feature; site settings doesn't offer it when self-hosting.
-        ...(IS_CLOUD
-          ? [{ key: "webVitals", label: t("Web Vitals"), plan: "Standard", blocked: standardBlocked } as ToggleRowDef]
-          : []),
+        { key: "webVitals", label: t("Web Vitals"), plan: "Standard", blocked: standardBlocked },
         { key: "trackSpaNavigation", label: t("SPA Navigation") },
         { key: "trackUrlParams", label: t("URL Parameters") },
         { key: "trackUrlFragments", label: t("Track URL fragments") },
