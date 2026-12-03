@@ -37,7 +37,7 @@ export function UsageHistorySection({ organizationId }: { organizationId: string
           <TabsList className="h-7" aria-label={t("Range")}>
             {PERIODS.map(p => (
               <TabsTrigger key={p.value} value={p.value} className="px-2 py-0.5 text-xs">
-                {p.value === "all" ? t("All") : p.label}
+                {p.value === "all" ? t({ id: "range_allTime", message: "All" }) : p.label}
               </TabsTrigger>
             ))}
           </TabsList>

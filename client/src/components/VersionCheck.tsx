@@ -53,7 +53,7 @@ export function VersionCheck() {
               rel="noopener noreferrer"
             >
               <Button variant="success" size="sm">
-                {t("Upgrade")}
+                {t({ id: "version_upgrade", message: "Upgrade" })}
               </Button>
             </a>
             <button

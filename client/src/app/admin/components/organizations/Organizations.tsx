@@ -118,7 +118,10 @@ export function Organizations() {
               <SegmentedControl<TimePeriod>
                 aria-label={t("Date range")}
                 size="sm"
-                options={TIME_PERIODS.map(period => ({ value: period, label: period === "all" ? t("All") : period }))}
+                options={TIME_PERIODS.map(period => ({
+                  value: period,
+                  label: period === "all" ? t({ id: "range_allTime", message: "All" }) : period,
+                }))}
                 value={timePeriod}
                 onValueChange={setTimePeriod}
               />

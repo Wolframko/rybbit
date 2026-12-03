@@ -20,7 +20,7 @@ export function useParameterLabel() {
       case "referrer": return t("Referrer");
       case "pathname": return t("Path");
       case "page_title": return t("Title");
-      case "querystring": return t("Query");
+      case "querystring": return t({ id: "filter_querystring", message: "Query" });
       case "language": return t("Language");
       case "city": return t("City");
       case "region": return t("Region");

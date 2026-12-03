@@ -105,7 +105,7 @@ export function Referrers({ siteIds }: { siteIds: number[] }) {
               getLabel={(e) => (
                 <div className="flex items-center">
                   <Favicon domain={e.value} className="w-4 mr-2" />
-                  {e.value ? e.value : t("Direct")}
+                  {e.value ? e.value : t({ id: "traffic_direct", message: "Direct" })}
                 </div>
               )}
               expanded={expanded}

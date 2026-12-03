@@ -25,7 +25,7 @@ export default function MapStyleSelector() {
 
   const getStyleName = (url: string): string => {
     switch (url) {
-      case "mapbox://styles/mapbox/standard": return t("Standard");
+      case "mapbox://styles/mapbox/standard": return t({ id: "mapStyle_standard", message: "Standard" });
       case "mapbox://styles/mapbox/standard-satellite": return t("Standard Satellite");
       case "mapbox://styles/mapbox/outdoors-v12": return t("Outdoors");
       case "mapbox://styles/mapbox/light-v11": return t("Light");

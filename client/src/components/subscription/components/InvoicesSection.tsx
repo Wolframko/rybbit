@@ -53,7 +53,7 @@ export function InvoicesSection() {
       case "paid":
         return t("Paid");
       case "open":
-        return t("Open");
+        return t({ id: "invoice_open", message: "Open" });
       case "void":
         return t("Void");
       case "uncollectible":

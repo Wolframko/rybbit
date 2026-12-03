@@ -11,7 +11,8 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("next-intl", () => ({
-  useExtracted: () => (message: string) => message,
+  useExtracted: () => (message: string | { message: string }) =>
+    typeof message === "string" ? message : message.message,
 }));
 
 vi.mock("@/api/analytics/hooks/useIdentifyUser", () => ({

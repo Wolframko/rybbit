@@ -16,7 +16,10 @@ const mocks = vi.hoisted(() => ({
   onPageChange: (_page: number) => {},
 }));
 
-vi.mock("next-intl", () => ({ useExtracted: () => (message: string) => message }));
+vi.mock("next-intl", () => ({
+  useExtracted: () => (message: string | { message: string }) =>
+    typeof message === "string" ? message : message.message,
+}));
 vi.mock("@/api/analytics/hooks/useGetUsers", () => ({
   useGetUsers: ({ page }: { page: number }) => {
     mocks.requestedPage = page;

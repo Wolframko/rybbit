@@ -192,12 +192,12 @@ export function EditMemberDialog({ member, open, onClose, onSuccess, assignableR
 
           {canRename && (
             <div className="grid gap-2">
-              <Label htmlFor="name">{t("Name")}</Label>
+              <Label htmlFor="name">{t({ id: "person_name", message: "Name" })}</Label>
               <Input
                 id="name"
                 value={name}
                 onChange={(e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value)}
-                placeholder={t("Name")}
+                placeholder={t({ id: "person_name", message: "Name" })}
               />
             </div>
           )}

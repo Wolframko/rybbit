@@ -121,7 +121,7 @@ export function IdentifyUserDialog({ anonymousId, open, onOpenChange }: Identify
             </p>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="identify-name">{t("Name")}</Label>
+            <Label htmlFor="identify-name">{t({ id: "person_name", message: "Name" })}</Label>
             <Input
               id="identify-name"
               value={name}

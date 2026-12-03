@@ -57,7 +57,9 @@ export function QueryEditor({
     <div className="flex min-h-[280px] flex-col overflow-hidden rounded-lg border border-neutral-150 bg-white dark:border-neutral-850 dark:bg-neutral-900">
       <div className="flex h-10 items-center justify-between border-b border-neutral-100 px-3 dark:border-neutral-850">
         <div className="flex items-center gap-2">
-          <div className="text-sm font-medium text-neutral-900 dark:text-neutral-100">{t("Query")}</div>
+          <div className="text-sm font-medium text-neutral-900 dark:text-neutral-100">
+            {t({ id: "queryEditor_title", message: "Query" })}
+          </div>
           <div className="rounded border border-neutral-200 bg-white px-1.5 py-0.5 text-[11px] font-medium text-neutral-500 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-400">
             SQL
           </div>

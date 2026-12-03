@@ -99,7 +99,7 @@ export function CreateUserDialog({ organizationId, onSuccess, assignableRoles }:
             />
           </div>
           <div className="grid gap-2">
-            <Label htmlFor="name">{t("Name")}</Label>
+            <Label htmlFor="name">{t({ id: "person_name", message: "Name" })}</Label>
             <Input
               id="name"
               type="text"

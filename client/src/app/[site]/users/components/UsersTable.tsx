@@ -179,7 +179,7 @@ export function UsersTable({
       : undefined;
 
   const columnLabels: Record<BuiltInColumn, string> = {
-    last_seen: t("Last seen"),
+    last_seen: t({ id: "user_lastSeen", message: "Last seen" }),
     first_seen: t("First seen"),
     sessions: t("Sessions"),
     pageviews: t("Pageviews"),
@@ -386,7 +386,7 @@ export function UsersTable({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="name">{t("Name")}</SelectItem>
+              <SelectItem value="name">{t({ id: "person_name", message: "Name" })}</SelectItem>
               <SelectItem value="username">{t("Username")}</SelectItem>
               <SelectItem value="email">{t("Email")}</SelectItem>
               <SelectItem value="user_id">{t("User ID")}</SelectItem>

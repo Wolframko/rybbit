@@ -275,7 +275,7 @@ export function ReplayBreadcrumbs() {
             size="sm"
             className="shrink-0"
             options={[
-              { value: "key", label: t("Key") },
+              { value: "key", label: t({ id: "replay_keyEvents", message: "Key" }) },
               { value: "all", label: t("All") },
             ]}
             value={showTechnical ? "all" : "key"}

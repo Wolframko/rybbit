@@ -173,7 +173,11 @@ export function ChangePassword() {
                         : "text-green-500"
                   )}
                 >
-                  {passwordStrength <= 2 ? t("Weak") : passwordStrength === 3 ? t("Good") : t("Strong")}
+                  {passwordStrength <= 2
+                    ? t("Weak")
+                    : passwordStrength === 3
+                      ? t({ id: "password_good", message: "Good" })
+                      : t("Strong")}
                 </span>
               )}
             </Label>

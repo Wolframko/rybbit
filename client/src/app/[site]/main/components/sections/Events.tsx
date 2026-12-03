@@ -128,7 +128,7 @@ export function Events() {
     },
     {
       value: "outbound",
-      label: t("Outbound"),
+      label: t({ id: "events_tab_outbound", message: "Outbound" }),
       content: <OutboundLinksContent />,
       dialogContent: <OutboundLinksDialogContent />,
       dialogTitle: t("Outbound Links"),

@@ -190,7 +190,7 @@ export function EditOrganizationMemberDialog({
           <div className="space-y-5 py-2">
             <section className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="admin-member-name">{t("Name")}</Label>
+                <Label htmlFor="admin-member-name">{t({ id: "person_name", message: "Name" })}</Label>
                 <Input id="admin-member-name" value={name} onChange={event => setName(event.target.value)} />
               </div>
               <div className="space-y-2">

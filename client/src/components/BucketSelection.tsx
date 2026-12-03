@@ -96,7 +96,7 @@ export function BucketSelection({ size = "sm" }: { size?: "default" | "sm" }) {
   const getBucketLabel = (bucket: TimeBucket) => {
     switch (bucket) {
       case "minute":
-        return t("Min");
+        return t({ id: "bucket_minute", message: "Min" });
       case "five_minutes":
         return t("5 Min");
       case "ten_minutes":

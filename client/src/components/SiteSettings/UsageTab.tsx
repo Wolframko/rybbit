@@ -191,7 +191,7 @@ export function UsageTab({ siteId }: UsageTabProps) {
             <TabsList className="h-7">
               {PERIODS.map(p => (
                 <TabsTrigger key={p.value} value={p.value} className="text-xs px-2 py-0.5">
-                  {p.value === "all" ? t("All") : p.label}
+                  {p.value === "all" ? t({ id: "range_allTime", message: "All" }) : p.label}
                 </TabsTrigger>
               ))}
             </TabsList>

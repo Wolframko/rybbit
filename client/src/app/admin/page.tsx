@@ -55,7 +55,7 @@ export default function AdminPage() {
         <AdminLayout>
           <div className="mb-4 flex items-center gap-3">
             <MobileSidebar />
-            <h1 className="text-xl font-semibold tracking-tight">{t("Admin")}</h1>
+            <h1 className="text-xl font-semibold tracking-tight">{t({ id: "nav_admin", message: "Admin" })}</h1>
           </div>
           <Tabs value={activeTab} onValueChange={value => setActiveTab(value as (typeof ADMIN_TABS)[number])}>
             {/* Five tabs outgrow a phone screen; scroll the strip instead of clipping it. */}

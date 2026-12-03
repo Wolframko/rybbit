@@ -23,7 +23,7 @@ export function NavigationSidebar() {
       </div>
       <Sidebar.Items>
         <Sidebar.Item
-          label={t("Properties")}
+          label={t({ id: "nav_properties", message: "Properties" })}
           active={pathname === "/"}
           href="/"
           icon={<AppWindow className="w-4 h-4" />}

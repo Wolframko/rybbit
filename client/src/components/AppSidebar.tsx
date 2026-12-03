@@ -30,7 +30,7 @@ function AdminLink() {
     <RailLink
       href="/admin"
       icon={<ShieldUser className="w-5 h-5" />}
-      label={t("Admin")}
+      label={t({ id: "nav_admin", message: "Admin" })}
       active={pathname.startsWith("/admin")}
     />
   );

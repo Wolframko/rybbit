@@ -48,7 +48,7 @@ export function AccountInner() {
 
   const handleNameUpdate = async () => {
     if (!name.trim()) {
-      toast.error(t("Name cannot be empty"));
+      toast.error(t({ id: "person_nameEmpty", message: "Name cannot be empty" }));
       return;
     }
 
@@ -59,15 +59,15 @@ export function AccountInner() {
       });
 
       if (response.error) {
-        throw new Error(response.error.message || t("Failed to update name"));
+        throw new Error(response.error.message || t({ id: "person_nameUpdateFailed", message: "Failed to update name" }));
       }
 
-      toast.success(t("Name updated successfully"));
+      toast.success(t({ id: "person_nameUpdated", message: "Name updated successfully" }));
       await session.refetch();
       setNameDraft(null);
     } catch (error) {
       console.error("Error updating name:", error);
-      toast.error(error instanceof Error ? error.message : t("Failed to update name"));
+      toast.error(error instanceof Error ? error.message : t({ id: "person_nameUpdateFailed", message: "Failed to update name" }));
     } finally {
       setIsUpdatingName(false);
     }
@@ -129,7 +129,11 @@ export function AccountInner() {
     <>
       <LedgerSection title={t("Profile")}>
         <LedgerRows>
-          <LedgerRow label={t("Name")} description={t("Shown to teammates in member lists.")} htmlFor="account-name">
+          <LedgerRow
+            label={t({ id: "person_name", message: "Name" })}
+            description={t("Shown to teammates in member lists.")}
+            htmlFor="account-name"
+          >
             <Input
               id="account-name"
               autoComplete="name"

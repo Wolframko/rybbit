@@ -92,7 +92,7 @@ export function AnnotationPopoverContent({
           <div className="flex items-center gap-1.5 flex-wrap text-xs text-muted-foreground tabular-nums">
             <span>{formatAnnotationDate(annotation, timezone)}</span>
             {annotation.siteId === null && <Badge variant="outline">{t("All sites")}</Badge>}
-            {annotation.isPublic && <Badge variant="success">{t("Public")}</Badge>}
+            {annotation.isPublic && <Badge variant="success">{t({ id: "annotation_public", message: "Public" })}</Badge>}
           </div>
           {annotation.description && (
             <p className="text-sm text-neutral-700 dark:text-neutral-300 whitespace-pre-wrap break-words">
