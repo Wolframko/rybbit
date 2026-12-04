@@ -10,7 +10,6 @@ import {
   FlaskConical,
   Funnel,
   Gauge,
-  Globe2,
   LayoutDashboard,
   LayoutGrid,
   MousePointerClick,
@@ -92,12 +91,14 @@ function SidebarContent() {
           href={getTabPath("pages")}
           icon={<File className="w-4 h-4" />}
         />
+        {/* External tile map disabled until replaced with self-hosted tiles
         <SidebarComponents.Item
           label={t("Globe")}
           active={isActiveTab("globe")}
           href={getTabPath("globe")}
           icon={<Globe2 className="w-4 h-4" />}
         />
+        */}
         <SidebarComponents.Item
           label={t("Bots")}
           active={isActiveTab("bots")}

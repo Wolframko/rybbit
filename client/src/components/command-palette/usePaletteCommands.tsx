@@ -13,7 +13,6 @@ import {
   File,
   Funnel,
   Gauge,
-  Globe2,
   Keyboard,
   LayoutDashboard,
   LayoutGrid,
@@ -124,7 +123,8 @@ export function usePaletteCommands(entityCommands: PaletteCommand[]): {
       : [
           { route: "main", label: t("Main"), icon: <LayoutDashboard />, keywords: t("overview dashboard") },
           { route: "pages", label: t("Pages"), icon: <File /> },
-          { route: "globe", label: t("Globe"), icon: <Globe2 />, keywords: t("map") },
+          // External tile map disabled until replaced with self-hosted tiles
+          // { route: "globe", label: t("Globe"), icon: <Globe2 />, keywords: t("map") },
           { route: "bots", label: t("Bots"), icon: <Bot /> },
           { route: "sessions", label: t("Sessions"), icon: <Rewind /> },
           { route: "replay", label: t("Replay"), icon: <Video />, keywords: t("recordings"), visible: canReplay },

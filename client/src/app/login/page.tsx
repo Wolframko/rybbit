@@ -10,7 +10,6 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { RybbitTextLogo } from "../../components/RybbitLogo";
-import { SpinningGlobe } from "../../components/SpinningGlobe";
 import { useSetPageTitle } from "../../hooks/useSetPageTitle";
 import { authClient } from "../../lib/auth";
 import { useConfigs } from "../../lib/configs";
@@ -80,8 +79,8 @@ function LoginPage() {
 
   return (
     <div className="flex h-dvh w-full">
-      {/* Left panel - login form */}
-      <div className="w-full lg:w-[550px] flex flex-col p-6 lg:p-10">
+      {/* Login form */}
+      <div className="w-full lg:w-[550px] mx-auto flex flex-col p-6 lg:p-10">
         {/* Logo at top left */}
         <div className="mb-8">
           <a href="https://rybbit.com" target="_blank" className="inline-block">
@@ -172,10 +171,10 @@ function LoginPage() {
         )}
       </div>
 
-      {/* Right panel - globe (hidden on mobile/tablet) */}
-      <div className="hidden lg:block lg:w-[calc(100%-550px)] relative m-3 rounded-2xl overflow-hidden">
+      {/* External map / demo.rybbit.com globe panel disabled for air-gapped compliance */}
+      {/* <div className="hidden lg:block lg:w-[calc(100%-550px)] relative m-3 rounded-2xl overflow-hidden">
         <SpinningGlobe />
-      </div>
+      </div> */}
     </div>
   );
 }

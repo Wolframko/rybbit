@@ -1,7 +1,6 @@
 "use client";
 
 import { useRef, useEffect } from "react";
-import { apply } from "ol-mapbox-style";
 import Attribution from "ol/control/Attribution";
 import LayerGroup from "ol/layer/Group";
 import Map from "ol/Map";
@@ -33,7 +32,8 @@ export function OpenLayersMap({ mapView, onSessionSelect }: OpenLayersMapProps) 
     if (!mapRef.current || mapInstanceRef.current) return;
 
     const baseLayer = new LayerGroup();
-    void apply(baseLayer, "https://tiles.openfreemap.org/styles/dark");
+    // External map tiles (tiles.openfreemap.org) disabled for air-gapped compliance.
+    // void apply(baseLayer, "https://tiles.openfreemap.org/styles/dark");
 
     const map = new Map({
       target: mapRef.current,

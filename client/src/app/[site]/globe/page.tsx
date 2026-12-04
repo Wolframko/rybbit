@@ -15,7 +15,6 @@ import MapViewSelector from "./components/ModeSelector";
 import MapStyleSelector from "./components/MapStyleSelector";
 import { TimelineScrubber } from "./components/TimelineScrubber";
 import { OpenLayersMap } from "./2d/components/OpenLayersMap";
-import { MapboxMap } from "./3d/components/MapboxMap";
 import { useGlobeStore } from "./globeStore";
 import { useTimelineLayer } from "./3d/hooks/timelineLayer/useTimelineLayer";
 import { useCoordinatesLayer } from "./3d/hooks/useCoordinatesLayer";
@@ -65,7 +64,8 @@ export default function GlobePage() {
     }
   }, [mapView, mapStyle, timelineStyle, setMapStyle]);
 
-  const { map, mapLoaded } = useMapbox(mapContainer, mapMode === "3D");
+  // External 3D Mapbox tiles disabled for air-gapped compliance.
+  const { map, mapLoaded } = useMapbox(mapContainer, false);
 
   useCountriesLayer({
     map,
@@ -101,11 +101,14 @@ export default function GlobePage() {
           <SubHeader />
         </div>
         <div className="absolute top-0 left-0 right-0 bottom-0 z-10">
+          {/* External map tiles (Mapbox / OpenFreeMap) disabled for air-gapped compliance.
           {mapMode === "3D" ? (
             <MapboxMap mapContainer={mapContainer} />
           ) : (
             <OpenLayersMap key="openlayers-map" mapView={mapView} onSessionSelect={setSelectedSession} />
           )}
+          */}
+          <OpenLayersMap key="openlayers-map" mapView={mapView} onSessionSelect={setSelectedSession} />
           <div className="absolute bottom-2 left-2 right-2  md:right-4 md:left-4 z-99999 flex flex-col gap-2 pointer-events-none ">
             <div className="flex items-end gap-2 justify-between overflow-x-auto">
               <div className="pointer-events-auto dark">
