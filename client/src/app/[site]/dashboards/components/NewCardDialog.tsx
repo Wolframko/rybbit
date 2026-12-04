@@ -19,7 +19,7 @@ import { useMemo, useState } from "react";
 import { Button } from "../../../../components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "../../../../components/ui/dialog";
 import { Input } from "../../../../components/ui/input";
-import { DASHBOARD_EXAMPLES, DASHBOARD_EXAMPLE_CATEGORIES, type DashboardExample } from "../examples";
+import { useDashboardExamples, type DashboardExample } from "../examples";
 
 type NewCardDialogProps = {
   open: boolean;
@@ -41,7 +41,7 @@ const VIZ_ICON: Record<DashboardVizType, typeof LineChart> = {
 };
 
 // Terms that should keep the "Blank card" option visible while searching.
-const BLANK_TERMS = ["blank", "empty", "scratch", "custom", "new"];
+const BLANK_TERMS = ["blank", "empty", "scratch", "custom", "new", "пустая", "пустой", "с нуля", "новая", "чистая"];
 
 // Flat rows, no per-item borders: a command-palette list, not a card grid. The
 // chart-type icon stays neutral (periwinkle is for data, never chrome).
@@ -71,19 +71,20 @@ function PresetRow({ example, onSelect }: { example: DashboardExample; onSelect:
 
 export function NewCardDialog({ open, onClose, onSelect }: NewCardDialogProps) {
   const t = useExtracted();
+  const { examples, categories } = useDashboardExamples();
   const [query, setQuery] = useState("");
 
   const q = query.trim().toLowerCase();
 
   const filtered = useMemo(() => {
-    if (!q) return DASHBOARD_EXAMPLES;
-    return DASHBOARD_EXAMPLES.filter(
+    if (!q) return examples;
+    return examples.filter(
       example =>
         example.title.toLowerCase().includes(q) ||
         example.description.toLowerCase().includes(q) ||
         example.category.toLowerCase().includes(q)
     );
-  }, [q]);
+  }, [examples, q]);
 
   const showBlank = !q || BLANK_TERMS.some(term => term.includes(q));
 
@@ -157,8 +158,8 @@ export function NewCardDialog({ open, onClose, onSelect }: NewCardDialogProps) {
               </div>
             )
           ) : (
-            DASHBOARD_EXAMPLE_CATEGORIES.map(category => {
-              const items = DASHBOARD_EXAMPLES.filter(example => example.category === category);
+            categories.map(category => {
+              const items = examples.filter(example => example.category === category);
               if (items.length === 0) return null;
               return (
                 <div key={category} className="px-2">

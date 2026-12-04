@@ -1,6 +1,8 @@
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("next-intl", () => ({ useExtracted: () => (message: string) => message }));
+
 import { DashboardPie } from "./DashboardPie";
 
 type Callback = (entries: Array<{ contentRect: { width: number; height: number } }>) => void;

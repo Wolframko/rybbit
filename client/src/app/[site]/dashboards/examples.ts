@@ -1,3 +1,5 @@
+import { useExtracted } from "next-intl";
+import { useMemo } from "react";
 import type { DashboardCardMapping, DashboardVizType } from "@rybbit/shared";
 
 export type DashboardExample = {
@@ -1652,3 +1654,357 @@ LIMIT 50`,
 export const DASHBOARD_EXAMPLE_CATEGORIES: string[] = Array.from(
   DASHBOARD_EXAMPLES.reduce((set, example) => set.add(example.category), new Set<string>())
 );
+
+export function useDashboardExamples() {
+  const t = useExtracted();
+  return useMemo(() => {
+    const categoriesMap: Record<string, string> = {
+      "Overview": t("Overview"),
+      "Traffic": t("Traffic"),
+      "Audience": t("Audience"),
+      "Behavior": t("Behavior"),
+      "Events": t("Events"),
+      "Performance": t("Performance"),
+      "Marketing": t("Marketing"),
+      "Power user": t("Power user"),
+    };
+    const localized: Record<string, { title: string; description: string }> = {
+      "total-pageviews-stat": {
+        title: t("Total pageviews"),
+        description: t("Single headline number for the selected range."),
+      },
+      "total-sessions-stat": {
+        title: t("Total sessions"),
+        description: t("Single headline count of unique sessions in the selected range."),
+      },
+      "unique-users-stat": {
+        title: t("Unique users"),
+        description: t("Anonymous user fingerprints seen in the selected range."),
+      },
+      "bounce-rate-stat": {
+        title: t("Bounce rate"),
+        description: t("Share of sessions with a single pageview."),
+      },
+      "pages-per-session-stat": {
+        title: t("Pages per session"),
+        description: t("Average pageviews per session, matching the overview-style engagement KPI."),
+      },
+      "avg-session-duration-stat": {
+        title: t("Avg. session duration"),
+        description: t("Average seconds between the first and last event in each session."),
+      },
+      "visitors-by-country-map": {
+        title: t("Visitors by country (map)"),
+        description: t("Sessions shaded onto a world map."),
+      },
+      "device-type-donut": {
+        title: t("Device type (donut)"),
+        description: t("Share of sessions by device class."),
+      },
+      "top-pages-bar-list": {
+        title: t("Top pages (bar list)"),
+        description: t("Most-viewed paths as a ranked list."),
+      },
+      "daily-pageviews-calendar": {
+        title: t("Daily pageviews (calendar)"),
+        description: t("Per-day activity heatmap. Use a wide range for the best effect."),
+      },
+      "pageviews-over-time": {
+        title: t("Pageviews over time"),
+        description: t("Pageview count per time bucket."),
+      },
+      "sessions-vs-users": {
+        title: t("Sessions vs. users over time"),
+        description: t("Unique sessions and unique visitors side by side."),
+      },
+      "bounce-rate-over-time": {
+        title: t("Bounce rate over time"),
+        description: t("Single-pageview session rate per time bucket."),
+      },
+      "top-pages": {
+        title: t("Top pages"),
+        description: t("Most viewed paths."),
+      },
+      "acquisition-channels": {
+        title: t("Acquisition channels"),
+        description: t("Sessions grouped by derived marketing channel."),
+      },
+      "top-referrers": {
+        title: t("Top referrers"),
+        description: t("External sites sending traffic."),
+      },
+      "page-titles": {
+        title: t("Top page titles"),
+        description: t("Most common document titles with representative paths."),
+      },
+      "top-hostnames": {
+        title: t("Top hostnames"),
+        description: t("Sessions split by hostname for multi-domain or subdomain sites."),
+      },
+      "top-countries": {
+        title: t("Top countries"),
+        description: t("Sessions by visitor country."),
+      },
+      "browser-breakdown": {
+        title: t("Browser breakdown"),
+        description: t("Sessions by browser family."),
+      },
+      "device-type": {
+        title: t("Device type split"),
+        description: t("Sessions by device class."),
+      },
+      "operating-systems": {
+        title: t("Operating systems"),
+        description: t("Sessions by OS family."),
+      },
+      "top-cities": {
+        title: t("Top cities"),
+        description: t("City-level session concentration."),
+      },
+      "traffic-heatmap": {
+        title: t("Traffic by hour & weekday"),
+        description: t("Pageviews bucketed by day of week (1=Mon) and hour of day. Find your peak times."),
+      },
+      "entry-pages": {
+        title: t("Entry (landing) pages"),
+        description: t("First page viewed in each session."),
+      },
+      "exit-pages": {
+        title: t("Exit pages"),
+        description: t("Last page viewed in each session."),
+      },
+      "pages-per-session": {
+        title: t("Pages-per-session distribution"),
+        description: t("How many pages visitors view before leaving."),
+      },
+      "bounce-rate-by-landing": {
+        title: t("Bounce rate by landing page"),
+        description: t("Single-pageview sessions per entry page."),
+      },
+      "avg-session-duration": {
+        title: t("Avg. session duration over time"),
+        description: t("Mean seconds between first and last event per session."),
+      },
+      "path-to-path-conversion": {
+        title: t("Path \u2192 path conversion"),
+        description: t("Of sessions that viewed /pricing, how many also reached /signup. Edit the paths for your site."),
+      },
+      "new-vs-returning-users": {
+        title: t("New vs. returning users"),
+        description: t("Users whose first seen bucket is inside the selected range vs later buckets in the same range."),
+      },
+      "repeat-visit-distribution": {
+        title: t("Repeat visit distribution"),
+        description: t("How many users had 1, 2, 3, etc. sessions in the selected range."),
+      },
+      "common-first-journeys": {
+        title: t("Common first journeys"),
+        description: t("Most common first three page paths in a session."),
+      },
+      "top-page-transitions": {
+        title: t("Top page transitions"),
+        description: t("The most common page-to-next-page moves within sessions."),
+      },
+      "landing-page-goal-conversion": {
+        title: t("Landing page to goal conversion"),
+        description: t("Sessions by entry page and whether they fired a chosen custom event. Edit event_name for your goal."),
+      },
+      "conversion-rate-over-time": {
+        title: t("Conversion rate over time"),
+        description: t("Share of sessions that fired a chosen custom event per bucket. Edit event_name for your goal."),
+      },
+      "entry-to-exit-pairs": {
+        title: t("Entry to exit pairs"),
+        description: t("Common landing and final page combinations within sessions."),
+      },
+      "dead-end-pages": {
+        title: t("Dead-end pages"),
+        description: t("Exit pages that frequently end single-page sessions."),
+      },
+      "page-attention-between-views": {
+        title: t("Page attention between views"),
+        description: t("Median and p90 time until the next pageview, excluding exits and gaps over 30 minutes."),
+      },
+      "navigation-u-turns": {
+        title: t("Navigation U-turns"),
+        description: t("Immediate A \u2192 B \u2192 A backtracks that can reveal confusing detours or missing information."),
+      },
+      "beyond-bounce-session-quality": {
+        title: t("Beyond bounce: session quality"),
+        description: t("Splits one-page sessions into inactive vs engaged through another tracked action or 30+ seconds of activity."),
+      },
+      "conversion-assist-pages": {
+        title: t("Pages associated with conversion"),
+        description: t("Pages seen anywhere in converting sessions, ranked by lift over baseline. Correlation, not attribution; edit event_name."),
+      },
+      "custom-events-over-time": {
+        title: t("Custom events over time"),
+        description: t("Top custom events split into series."),
+      },
+      "events-by-type": {
+        title: t("Events by type"),
+        description: t("Raw event volume by tracked event type."),
+      },
+      "outbound-links": {
+        title: t("Outbound link clicks"),
+        description: t("Where visitors click off to."),
+      },
+      "button-clicks": {
+        title: t("Most-clicked buttons"),
+        description: t("Tracked button clicks by label text."),
+      },
+      "form-submissions": {
+        title: t("Form submissions"),
+        description: t("Submit events grouped by form name."),
+      },
+      "copied-text": {
+        title: t("Most-copied text"),
+        description: t("Snippets visitors copy from your pages."),
+      },
+      "js-errors": {
+        title: t("JavaScript errors"),
+        description: t("Error events by name and message."),
+      },
+      "errors-over-time": {
+        title: t("Errors over time"),
+        description: t("JavaScript error count per time bucket."),
+      },
+      "error-pages": {
+        title: t("Pages with errors"),
+        description: t("Paths ranked by error volume and affected sessions."),
+      },
+      "error-rate-over-time": {
+        title: t("Error rate over time"),
+        description: t("JavaScript errors per 1,000 pageviews per time bucket."),
+      },
+      "browser-error-rate": {
+        title: t("Browser error rate"),
+        description: t("JavaScript errors per 1,000 pageviews by browser."),
+      },
+      "outbound-ctr-by-page": {
+        title: t("Outbound CTR by page"),
+        description: t("Outbound clicks relative to pageviews by path."),
+      },
+      "custom-event-property-breakdown": {
+        title: t("Custom event property breakdown"),
+        description: t("Break down a chosen custom event by a chosen property. Edit event_name and property key."),
+      },
+      "form-abandonment-by-form": {
+        title: t("Form abandonment by form"),
+        description: t("Sessions with form input activity that did not submit the same form."),
+      },
+      "repeated-button-clicks": {
+        title: t("Repeated button clicks"),
+        description: t("Potential friction: sessions clicking the same button repeatedly on a page."),
+      },
+      "form-field-friction": {
+        title: t("Form field friction"),
+        description: t("Fields associated with repeat edits and sessions that never submitted the same form."),
+      },
+      "error-exposure-impact": {
+        title: t("Error exposure impact"),
+        description: t("Compares engagement and a chosen goal for sessions with vs without a JavaScript error; edit event_name."),
+      },
+      "web-vitals-over-time": {
+        title: t("Web Vitals (p75) over time"),
+        description: t("75th-percentile LCP and INP per bucket."),
+      },
+      "slowest-pages": {
+        title: t("Slowest pages by LCP"),
+        description: t("Pages ranked by 75th-percentile Largest Contentful Paint."),
+      },
+      "web-vitals-by-device": {
+        title: t("Web Vitals by device"),
+        description: t("75th-percentile LCP and INP by device type."),
+      },
+      "poor-vitals-share": {
+        title: t("Poor Web Vitals share"),
+        description: t("Share of performance samples above common LCP, INP, or CLS thresholds."),
+      },
+      "performance-sample-coverage": {
+        title: t("Performance sample coverage"),
+        description: t("Pages with low Web Vitals sample coverage compared with pageviews."),
+      },
+      "lcp-impact-on-engagement": {
+        title: t("LCP vs. engagement"),
+        description: t("Compares bounce and a chosen goal across first-recorded LCP bands. This shows association, not causation."),
+      },
+      "utm-campaigns": {
+        title: t("UTM campaign performance"),
+        description: t("Sessions by utm_campaign."),
+      },
+      "utm-source-medium": {
+        title: t("UTM source / medium"),
+        description: t("Sessions broken down by source and medium."),
+      },
+      "channel-goal-conversion": {
+        title: t("Channel to goal conversion"),
+        description: t("First-touch channel quality for a chosen custom event. Edit event_name for your goal."),
+      },
+      "referrer-conversion-quality": {
+        title: t("Referrer conversion quality"),
+        description: t("External referrers ranked by conversion rate for a chosen custom event."),
+      },
+      "campaign-engagement-quality": {
+        title: t("Campaign engagement quality"),
+        description: t("UTM campaigns ranked by sessions, bounce rate, and pages per session."),
+      },
+      "ai-and-paid-traffic-trend": {
+        title: t("AI and paid traffic trend"),
+        description: t("Sessions from AI and paid channels over time."),
+      },
+      "experiment-guardrails-by-variant": {
+        title: t("Experiment guardrails by variant"),
+        description: t("Post-exposure errors, LCP, and a chosen goal for an experiment. Edit the flag key and event_name."),
+      },
+      "query-parameter-privacy-audit": {
+        title: t("Query parameter privacy audit"),
+        description: t("High-cardinality URL parameter keys that may contain IDs or tokens, without displaying their values."),
+      },
+      "duplicate-pageview-fires": {
+        title: t("Likely duplicate pageview fires"),
+        description: t("Same-session pageviews for the same path in one second, which can flag double-loaded tracking or reload loops."),
+      },
+      "identified-users": {
+        title: t("Most active identified users"),
+        description: t("Cross-session activity for users set via identify()."),
+      },
+      "languages": {
+        title: t("Visitor languages"),
+        description: t("Sessions by browser language."),
+      },
+      "tag-breakdown": {
+        title: t("Tag breakdown"),
+        description: t("Traffic split by optional site/script tag."),
+      },
+      "imported-vs-native-traffic": {
+        title: t("Imported vs. native traffic"),
+        description: t("Events, pageviews, sessions, and users split by imported data vs native tracking."),
+      },
+      "time-to-conversion": {
+        title: t("Time to conversion"),
+        description: t("Median and p90 seconds from first pageview to a chosen custom event. Edit event_name for your goal."),
+      },
+      "screen-width-distribution": {
+        title: t("Screen width distribution"),
+        description: t("Sessions grouped into 200px viewport-width buckets."),
+      },
+      "suspicious-high-rate-sessions": {
+        title: t("Suspicious high-rate sessions"),
+        description: t("Bot-like or noisy sessions with many events per minute, using only scoped_events data."),
+      },
+      "zero-viewport-traffic": {
+        title: t("Zero viewport traffic"),
+        description: t("Sessions with missing screen dimensions, which can flag instrumentation or automation issues."),
+      },
+    };
+    const examples: DashboardExample[] = DASHBOARD_EXAMPLES.map(example => ({
+      ...example,
+      title: localized[example.id]?.title ?? example.title,
+      description: localized[example.id]?.description ?? example.description,
+      category: categoriesMap[example.category] ?? example.category,
+    }));
+    const categories = DASHBOARD_EXAMPLE_CATEGORIES.map(category => categoriesMap[category] ?? category);
+    return { examples, categories };
+  }, [t]);
+}
