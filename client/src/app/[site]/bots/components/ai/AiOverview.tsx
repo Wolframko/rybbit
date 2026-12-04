@@ -1,6 +1,7 @@
 "use client";
 
 import NumberFlow from "@number-flow/react";
+import { useExtracted } from "next-intl";
 import { useMemo } from "react";
 import { useGetBotAiSummary } from "../../../../../api/analytics/hooks/bots/useGetBotAiSummary";
 import { useGetBotOverview } from "../../../../../api/analytics/hooks/bots/useGetBotOverview";
@@ -52,6 +53,7 @@ function AiStat({
 }
 
 export function AiOverview() {
+  const t = useExtracted();
   const { site } = useStore();
   const { data: overview, isLoading, isFetching } = useGetBotOverview({ site });
   const { data: summary, isLoading: isSummaryLoading } = useGetBotAiSummary({ site });
@@ -67,27 +69,35 @@ export function AiOverview() {
       <CardContent className="p-0">
         <div className="grid grid-cols-2 md:grid-cols-4">
           <AiStat
-            label="AI requests"
+            label={t("AI requests")}
             value={overview?.ai_requests ?? 0}
-            hint="Every request from a named AI system: training crawlers, answer-engine indexers, and agents fetching on a person's behalf."
+            hint={t(
+              "Every request from a named AI system: training crawlers, answer-engine indexers, and agents fetching on a person's behalf."
+            )}
             isLoading={isLoading}
           />
           <AiStat
-            label="AI agents"
+            label={t("AI agents")}
             value={overview?.ai_agent_requests ?? 0}
-            hint="A person asked an assistant to open a page and it fetched it there and then (ChatGPT-User, Claude-User, Perplexity-User and friends). Closer to a visit than to a crawl."
+            hint={t(
+              "A person asked an assistant to open a page and it fetched it there and then (ChatGPT-User, Claude-User, Perplexity-User and friends). Closer to a visit than to a crawl."
+            )}
             isLoading={isLoading}
           />
           <AiStat
-            label="AI crawlers"
+            label={t("AI crawlers")}
             value={overview?.ai_crawler_requests ?? 0}
-            hint="Background crawling: pages collected to train a model or to build an answer-engine index. Nobody is waiting on the other end."
+            hint={t(
+              "Background crawling: pages collected to train a model or to build an answer-engine index. Nobody is waiting on the other end."
+            )}
             isLoading={isLoading}
           />
           <AiStat
-            label="Visits sent back"
+            label={t("Visits sent back")}
             value={referrals}
-            hint="People who arrived on your site from an AI product in this period. Compare against crawls to see which operators give something back."
+            hint={t(
+              "People who arrived on your site from an AI product in this period. Compare against crawls to see which operators give something back."
+            )}
             isLoading={isSummaryLoading}
           />
         </div>

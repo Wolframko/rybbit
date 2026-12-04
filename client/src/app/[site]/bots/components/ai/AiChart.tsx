@@ -1,6 +1,7 @@
 "use client";
 
 import { DateTime } from "luxon";
+import { useExtracted } from "next-intl";
 import { useMemo } from "react";
 import { useGetBotTimeSeries } from "../../../../../api/analytics/hooks/bots/useGetBotTimeSeries";
 import { BucketSelection } from "../../../../../components/BucketSelection";
@@ -30,6 +31,7 @@ function LegendSwatch({ color, label }: { color: string; label: string }) {
 }
 
 export function AiChart() {
+  const t = useExtracted();
   const { site, bucket, time } = useStore();
   const timezone = getTimezone();
 
@@ -85,8 +87,8 @@ export function AiChart() {
       <CardContent className="p-2 md:p-4 py-3 w-full">
         <div className="flex items-center justify-between px-2 md:px-0">
           <div className="flex items-center gap-4">
-            <LegendSwatch color={AI_AGENT_COLOR} label="Agents" />
-            <LegendSwatch color={AI_CRAWLER_COLOR} label="Crawlers" />
+            <LegendSwatch color={AI_AGENT_COLOR} label={t("Agents")} />
+            <LegendSwatch color={AI_CRAWLER_COLOR} label={t("Crawlers")} />
           </div>
           <BucketSelection />
         </div>
@@ -95,8 +97,8 @@ export function AiChart() {
         ) : !hasData ? (
           <div className="h-[300px] w-full flex items-center justify-center text-neutral-500">
             <div className="text-center">
-              <p className="text-lg font-medium">No AI traffic in this period</p>
-              <p className="text-sm">Try a wider date range, or check the coverage note below.</p>
+              <p className="text-lg font-medium">{t("No AI traffic in this period")}</p>
+              <p className="text-sm">{t("Try a wider date range, or check the coverage note below.")}</p>
             </div>
           </div>
         ) : (
@@ -119,14 +121,14 @@ export function AiChart() {
                     <div className="flex justify-between items-center gap-4">
                       <div className="flex items-center gap-2">
                         <div className="w-1 h-3 rounded-[3px]" style={{ backgroundColor: AI_AGENT_COLOR }} />
-                        <span>Agents</span>
+                        <span>{t("Agents")}</span>
                       </div>
                       <span className="font-medium">{point.agents.toLocaleString()}</span>
                     </div>
                     <div className="flex justify-between items-center gap-4 mt-1">
                       <div className="flex items-center gap-2">
                         <div className="w-1 h-3 rounded-[3px]" style={{ backgroundColor: AI_CRAWLER_COLOR }} />
-                        <span>Crawlers</span>
+                        <span>{t("Crawlers")}</span>
                       </div>
                       <span className="font-medium">{point.crawlers.toLocaleString()}</span>
                     </div>

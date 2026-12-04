@@ -9,6 +9,7 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import { Info } from "lucide-react";
+import { useExtracted } from "next-intl";
 import { useMemo, useState } from "react";
 import { type BotAiSummaryRow } from "../../../../../api/analytics/endpoints";
 import { useGetBotAiSummary } from "../../../../../api/analytics/hooks/bots/useGetBotAiSummary";
@@ -46,6 +47,7 @@ function RatioCell({ row }: { row: BotAiSummaryRow }) {
 }
 
 export function AiOperatorTable() {
+  const t = useExtracted();
   const { site } = useStore();
   const { data, isLoading, isFetching, error, refetch } = useGetBotAiSummary({ site });
   const [sorting, setSorting] = useState<SortingState>([{ id: "crawls", desc: true }]);
@@ -55,35 +57,35 @@ export function AiOperatorTable() {
   const columns = useMemo(
     () => [
       columnHelper.accessor("operator", {
-        header: "Operator",
+        header: t("Operator"),
         cell: info => <span className="font-medium">{info.getValue()}</span>,
       }),
       columnHelper.accessor("agent_requests", {
-        header: "Agent",
+        header: t("Agent"),
         cell: info => number(info.getValue()),
       }),
       columnHelper.accessor("search_crawls", {
-        header: "Answer engine",
+        header: t("Answer engine"),
         cell: info => number(info.getValue()),
       }),
       columnHelper.accessor("training_crawls", {
-        header: "Training",
+        header: t("Training"),
         cell: info => number(info.getValue()),
       }),
       columnHelper.accessor("crawls", {
-        header: "Total reads",
+        header: t("Total reads"),
         cell: info => <span className="font-medium">{number(info.getValue())}</span>,
       }),
       columnHelper.accessor("referrals", {
-        header: "Visits back",
+        header: t("Visits back"),
         cell: info => number(info.getValue()),
       }),
       columnHelper.accessor("crawls_per_referral", {
-        header: "Reads per visit",
+        header: t("Reads per visit"),
         cell: info => <RatioCell row={info.row.original} />,
       }),
     ],
-    []
+    [t]
   );
 
   const table = useReactTable({
@@ -100,7 +102,7 @@ export function AiOperatorTable() {
       {isFetching && !isLoading && <CardLoader />}
       <CardContent className="p-2 md:p-4">
         <div className="flex items-center gap-1.5 mb-3">
-          <h3 className="text-sm font-medium">AI operators</h3>
+          <h3 className="text-sm font-medium">{t("AI operators")}</h3>
           <Tooltip>
             <TooltipTrigger asChild>
               <span className="inline-flex cursor-help">
@@ -109,15 +111,16 @@ export function AiOperatorTable() {
             </TooltipTrigger>
             <TooltipContent side="top" className="max-w-sm p-3">
               <p className="text-sm text-neutral-600 dark:text-neutral-200 leading-relaxed">
-                How much each company read, and how many people it sent back. Reads come from requests whose user agent
-                names the operator; visits back are sessions that arrived from that company&apos;s product.
+                {t(
+                  "How much each company read, and how many people it sent back. Reads come from requests whose user agent names the operator; visits back are sessions that arrived from that company's product."
+                )}
               </p>
             </TooltipContent>
           </Tooltip>
         </div>
 
         {error ? (
-          <ErrorState title="Failed to load data" message={error.message} refetch={refetch} />
+          <ErrorState title={t("Failed to load data")} message={error.message} refetch={refetch} />
         ) : isLoading ? (
           <div className="space-y-2">
             {Array.from({ length: 5 }).map((_, index) => (
@@ -127,7 +130,7 @@ export function AiOperatorTable() {
         ) : rows.length === 0 ? (
           <div className="text-neutral-600 dark:text-neutral-300 w-full text-center py-10 flex flex-row gap-2 items-center justify-center">
             <Info className="w-5 h-5" />
-            No AI traffic in this period
+            {t("No AI traffic in this period")}
           </div>
         ) : (
           <ScrollArea className="max-h-[360px] overflow-x-auto">

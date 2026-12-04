@@ -1,34 +1,37 @@
 "use client";
 
+import { useExtracted } from "next-intl";
 import { BotSectionTabs, type BotSectionTab } from "../BotSectionTabs";
-import { formatBotPurpose } from "./aiLabels";
+import { useFormatBotPurpose } from "./aiLabels";
 
 type Tab = "bots" | "purposes" | "operators";
 
 /** Who is reading the site, at three levels of resolution. */
 export function AiBots() {
+  const t = useExtracted();
+  const formatBotPurpose = useFormatBotPurpose();
   const tabs: BotSectionTab<Tab>[] = [
     {
       value: "bots",
-      label: "Bots",
+      label: t("Bots"),
       section: {
         dimension: "bot_name",
-        title: "AI bots",
+        title: t("AI bots"),
         purpose: "ai",
         getValue: item => item.value,
         getKey: item => item.value || "unnamed",
         // A bot whose user agent matched only a generic pattern has no
         // published name. Empty rows also come from before identity shipped.
-        getLabel: item => item.value || "Unnamed",
+        getLabel: item => item.value || t("Unnamed"),
         filterable: false,
       },
     },
     {
       value: "purposes",
-      label: "Purpose",
+      label: t("Purpose"),
       section: {
         dimension: "bot_purpose",
-        title: "What they came for",
+        title: t("What they came for"),
         purpose: "ai",
         getValue: item => item.value,
         getKey: item => item.value || "unclassified",
@@ -38,14 +41,14 @@ export function AiBots() {
     },
     {
       value: "operators",
-      label: "Operators",
+      label: t("Operators"),
       section: {
         dimension: "bot_operator",
-        title: "AI operators",
+        title: t("AI operators"),
         purpose: "ai",
         getValue: item => item.value,
         getKey: item => item.value || "unknown",
-        getLabel: item => item.value || "Unknown",
+        getLabel: item => item.value || t("Unknown"),
         filterable: false,
       },
     },

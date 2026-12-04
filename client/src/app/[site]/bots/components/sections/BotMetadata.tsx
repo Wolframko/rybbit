@@ -1,55 +1,59 @@
 "use client";
 
+import { useExtracted } from "next-intl";
 import { truncateString } from "../../../../../lib/utils";
 import { BotSectionTabs, type BotSectionTab } from "../BotSectionTabs";
-import { formatBotPurpose } from "../ai/aiLabels";
+import { useFormatBotPurpose } from "../ai/aiLabels";
 
 type Tab = "bots" | "operators" | "purposes" | "asn_orgs" | "bot_categories" | "ua_patterns";
 
-function formatBotCategory(value: string) {
-  if (!value) return "Uncategorized";
-  return value
-    .split(/[_-]/)
-    .filter(Boolean)
-    .map(word => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(" ");
-}
-
 export function BotMetadata() {
+  const t = useExtracted();
+  const formatBotPurpose = useFormatBotPurpose();
+
+  const formatBotCategory = (value: string) => {
+    if (!value) return t("Uncategorized");
+    return value
+      .split(/[_-]/)
+      .filter(Boolean)
+      .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+      .join(" ");
+  };
+
   const tabs: BotSectionTab<Tab>[] = [
     {
       value: "bots",
-      label: "Bots",
+      label: t("Bots"),
       section: {
         dimension: "bot_name",
-        title: "Bots",
+        title: t("Bots"),
         getValue: item => item.value,
         getKey: item => item.value || "unnamed",
         // Only the curated patterns carry a name. A hit on a generic rule is a
         // bot nobody has identified, and rows written before identity shipped
         // land here too.
-        getLabel: item => item.value || "Unnamed",
+        getLabel: item => item.value || t("Unnamed"),
         filterable: false,
       },
     },
     {
       value: "operators",
-      label: "Operators",
+      label: t("Operators"),
       section: {
         dimension: "bot_operator",
-        title: "Operators",
+        title: t("Operators"),
         getValue: item => item.value,
         getKey: item => item.value || "unknown",
-        getLabel: item => item.value || "Unknown",
+        getLabel: item => item.value || t("Unknown"),
         filterable: false,
       },
     },
     {
       value: "purposes",
-      label: "Purpose",
+      label: t("Purpose"),
       section: {
         dimension: "bot_purpose",
-        title: "Purpose",
+        title: t("Purpose"),
         getValue: item => item.value,
         getKey: item => item.value || "unclassified",
         getLabel: item => formatBotPurpose(item.value),
@@ -58,22 +62,22 @@ export function BotMetadata() {
     },
     {
       value: "asn_orgs",
-      label: "ASN Orgs",
+      label: t("ASN Orgs"),
       section: {
         dimension: "asn_org",
-        title: "ASN Orgs",
+        title: t("ASN Orgs"),
         getValue: item => item.value,
         getKey: item => item.value || "unknown",
-        getLabel: item => item.value || "Unknown",
+        getLabel: item => item.value || t("Unknown"),
         filterable: false,
       },
     },
     {
       value: "bot_categories",
-      label: "Categories",
+      label: t("Categories"),
       section: {
         dimension: "bot_category",
-        title: "Bot Categories",
+        title: t("Bot Categories"),
         getValue: item => item.value,
         getKey: item => item.value || "uncategorized",
         getLabel: item => formatBotCategory(item.value),
@@ -82,13 +86,13 @@ export function BotMetadata() {
     },
     {
       value: "ua_patterns",
-      label: "UA Patterns",
+      label: t("UA Patterns"),
       section: {
         dimension: "matched_ua_pattern",
-        title: "Matched UA Patterns",
+        title: t("Matched UA Patterns"),
         getValue: item => item.value,
         getKey: item => item.value || "none",
-        getLabel: item => truncateString(item.value, 70) || "No matched pattern",
+        getLabel: item => truncateString(item.value, 70) || t("No matched pattern"),
         filterable: false,
       },
     },

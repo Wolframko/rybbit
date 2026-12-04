@@ -1,3 +1,4 @@
+import { useExtracted } from "next-intl";
 import type { BotPurpose } from "../../../../../api/analytics/endpoints";
 
 /** Colors for the two halves of AI traffic, used by the chart and the legend. */
@@ -29,6 +30,23 @@ const PURPOSE_DESCRIPTIONS: Record<string, string> = {
  */
 export function formatBotPurpose(value: string) {
   return PURPOSE_LABELS[value] ?? (value ? value : "Unclassified");
+}
+
+export function useFormatBotPurpose() {
+  const t = useExtracted();
+  const labels: Record<string, string> = {
+    ai_training: t("AI training crawler"),
+    ai_search: t("AI answer engine"),
+    ai_agent: t("AI agent"),
+    search: t("Search engine"),
+    social_preview: t("Link preview"),
+    seo: t("SEO crawler"),
+    monitoring: t("Monitoring"),
+    security: t("Security scanner"),
+    scripted: t("Scripted client"),
+    headless: t("Headless browser"),
+  };
+  return (value: string) => labels[value] ?? (value ? value : t("Unclassified"));
 }
 
 export function describeBotPurpose(value: string) {

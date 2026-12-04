@@ -90,7 +90,7 @@ export default function BotsPage() {
   const t = useExtracted();
   const { site } = useStore();
   const { lens, setLens } = useBotsStore();
-  useSetPageTitle("Bots");
+  useSetPageTitle(t("Bots"));
 
   if (!site) {
     return null;
