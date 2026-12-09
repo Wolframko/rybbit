@@ -29,6 +29,10 @@ export const UTC_TIME_COLUMNS = {
     { name: "start_time", type: "SimpleAggregateFunction(min, DateTime64(3, 'UTC'))" },
     { name: "end_time", type: "SimpleAggregateFunction(max, Nullable(DateTime64(3, 'UTC')))" },
   ],
+  ai_observations: [
+    { name: "start_time", type: "DateTime64(3, 'UTC')" },
+    { name: "end_time", type: "DateTime64(3, 'UTC')" },
+  ],
   // Cloud only.
   hourly_events_by_site_mv_target: EVENT_HOUR,
   // LITE_DASHBOARD only.

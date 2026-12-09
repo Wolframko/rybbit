@@ -20,6 +20,7 @@ import { IS_CLOUD } from "./lib/const.js";
 import { logger } from "./lib/logger/logger.js";
 import { registerRequestLogging } from "./lib/logger/requestLogging.js";
 import { botEventQueue, botObservationQueue } from "./services/tracker/botBlocking/botEventQueue.js";
+import { aiObservationQueue } from "./services/ai/aiObservationQueue.js";
 import { identityBackfillQueue } from "./services/tracker/identityBackfillQueue.js";
 import { pageviewQueue } from "./services/tracker/pageviewQueue.js";
 import { lifecycleEmailService } from "./services/lifecycleEmails/lifecycleEmailService.js";
@@ -233,7 +234,12 @@ const shutdown = async (signal: string) => {
     // Flush events still buffered for the next batch insert, then the
     // identity backfills, which are held for several minutes to keep mutation
     // submissions rare; without this, a deploy drops whatever is still pending.
-    await Promise.all([pageviewQueue.drain(), botEventQueue.drain(), botObservationQueue.drain()]);
+    await Promise.all([
+      pageviewQueue.drain(),
+      botEventQueue.drain(),
+      botObservationQueue.drain(),
+      aiObservationQueue.drain(),
+    ]);
     await identityBackfillQueue.drainCompletely();
 
     // Clear the timeout since we're done

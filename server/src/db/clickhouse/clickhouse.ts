@@ -1,6 +1,7 @@
 import { IS_CLOUD, LITE_DASHBOARD } from "../../lib/const.js";
 import { clickhouse } from "./client.js";
 import { clickhouseInitLogger } from "./initUtils.js";
+import { initializeAiTables } from "./schema/ai.js";
 import { initializeCloudTables } from "./schema/cloud.js";
 import { initializeCoreTables } from "./schema/core.js";
 import { initializeLiteDashboardMVs } from "./schema/liteDashboard.js";
@@ -24,6 +25,7 @@ export const initializeClickhouse = async () => {
   }
 
   await initializeCoreTables();
+  await initializeAiTables();
 
   if (IS_CLOUD) {
     await initializeCloudTables();

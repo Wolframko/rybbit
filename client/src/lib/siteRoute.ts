@@ -17,6 +17,7 @@ export const SYNCED_ANALYTICS_ROUTES = new Set([
   "feature-flags",
   "experiments",
   "bots",
+  "ai",
   "user",
   "dashboards",
 ]);

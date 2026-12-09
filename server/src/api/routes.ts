@@ -112,6 +112,17 @@ import {
   updateGoal,
   updateUserTraits,
 } from "./analytics/index.js";
+import {
+  getAiModels,
+  getAiOverview,
+  getAiTimeSeries,
+  getAiTools,
+  getAiTraceDetail,
+  getAiTraces,
+  getAiUsers,
+  ingestNativeObservations,
+  ingestOtlpTraces,
+} from "./ai/index.js";
 import { getConfig, getVersion } from "./getConfig.js";
 import {
   createExperiment,
@@ -677,10 +688,35 @@ async function webhookRoutes(fastify: FastifyInstance) {
   fastify.post("/as/webhook", publicRoute, handleAppSumoWebhook);
 }
 
+async function aiObservabilityRoutes(fastify: FastifyInstance) {
+  // OTLP/HTTP JSON & native AI observability ingest (authenticated inside handler
+  // via Rybbit API key, Basic auth, or AI_OTEL_INGEST_KEY).
+  const aiIngestOptions = { ...publicRoute, bodyLimit: 32 * 1024 * 1024 };
+  fastify.post("/otel/v1/traces", aiIngestOptions, ingestOtlpTraces);
+  fastify.post("/public/otel/v1/traces", aiIngestOptions, ingestOtlpTraces);
+  fastify.post("/sites/:siteId/otel/v1/traces", aiIngestOptions, ingestOtlpTraces);
+  fastify.post("/sites/:siteId/ai/observations", aiIngestOptions, ingestNativeObservations);
+
+  // AI observability query endpoints (same permission model as analytics reads).
+  const aiRead = site("analytics:read", { allowPublic: true, validateFilters: false });
+  fastify.get("/sites/:siteId/ai/overview", aiRead, getAiOverview);
+  fastify.get("/sites/:siteId/ai/time-series", aiRead, getAiTimeSeries);
+  fastify.get("/sites/:siteId/ai/models", aiRead, getAiModels);
+  fastify.get("/sites/:siteId/ai/tools", aiRead, getAiTools);
+  fastify.get("/sites/:siteId/ai/users", aiRead, getAiUsers);
+  fastify.get("/sites/:siteId/ai/traces", aiRead, getAiTraces);
+  fastify.get(
+    "/sites/:siteId/ai/traces/:traceId",
+    site("analytics:read", { allowPublic: true, validateTime: false, validateFilters: false }),
+    getAiTraceDetail
+  );
+}
+
 // Main API routes plugin - registers all domain plugins
 export async function apiRoutes(fastify: FastifyInstance) {
   fastify.addHook("onRoute", assertRouteAccessDeclared);
   await fastify.register(analyticsRoutes);
+  await fastify.register(aiObservabilityRoutes);
   await fastify.register(sessionReplayRoutes);
   await fastify.register(sitesRoutes);
   await fastify.register(organizationsRoutes);

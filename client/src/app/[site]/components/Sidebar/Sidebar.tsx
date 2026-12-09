@@ -4,6 +4,7 @@ import {
   Bot,
   ChartColumnDecreasing,
   Code,
+  Cpu,
   Database,
   File,
   Flag,
@@ -193,6 +194,12 @@ function SidebarContent() {
             icon={<Gauge className="w-4 h-4" />}
           />
         )}
+        <SidebarComponents.Item
+          label={t("AI Observability")}
+          active={isActiveTab("ai")}
+          href={getTabPath("ai")}
+          icon={<Cpu className="w-4 h-4" />}
+        />
         {/* Query shows everywhere, so the header always has something under it */}
         <SidebarComponents.SectionHeader>{t("Explore")}</SidebarComponents.SectionHeader>
         {!privateKey && (

@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { RybbitApiClient } from "../apiClient.js";
+import { registerAiTools } from "./ai.js";
 import { registerAnalyticsTools } from "./analytics.js";
 import { registerAnnotationTools } from "./annotations.js";
 import { registerFunnelTools } from "./funnels.js";
@@ -19,6 +20,7 @@ export function registerTools(server: McpServer, api: RybbitApiClient, config: T
   const allowed = createScopeCheck(config.scopes);
   registerSiteTools(server, api, guard, allowed);
   registerAnalyticsTools(server, api, guard, allowed);
+  registerAiTools(server, api, guard, allowed);
   registerGoalTools(server, api, guard, allowed);
   registerFunnelTools(server, api, guard, allowed);
   registerSegmentTools(server, api, guard, allowed);

@@ -1,6 +1,21 @@
 // Types
 export * from "./types";
 
+// AI Observability types
+export type {
+  AiBottleneckInsight,
+  AiModelRow,
+  AiOverview,
+  AiTimeSeriesPoint,
+  AiToolRow,
+  AiTraceDetail,
+  AiTraceRow,
+  AiTracesResponse,
+  AiTraceSpan,
+  AiTraceSummary,
+  AiUserRow,
+} from "./ai";
+
 // Overview types
 export type {
   GetOverviewResponse,
