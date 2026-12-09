@@ -4,6 +4,7 @@ import {
   AlertCircle,
   AlertTriangle,
   ArrowLeft,
+  ArrowUpRight,
   Bot,
   Check,
   CheckCircle2,
@@ -13,9 +14,11 @@ import {
   Layers,
   Shield,
   Terminal,
+  User,
   Wrench,
 } from "lucide-react";
 import { useExtracted } from "next-intl";
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { AiTraceDetail, AiTraceSpan } from "@/api/analytics/endpoints/ai";
 import { Button } from "@/components/ui/button";
@@ -36,6 +39,7 @@ interface TraceWaterfallViewProps {
   isLoading: boolean;
   isError: boolean;
   onBack: () => void;
+  getUserProfileHref?: (rybbitUserId: string) => string;
 }
 
 type SpanFilter = "all" | "generation" | "tool" | "error" | "slow";
@@ -106,7 +110,7 @@ function SpanIcon({ type }: { type: string }) {
   }
 }
 
-export function TraceWaterfallView({ detail, isLoading, isError, onBack }: TraceWaterfallViewProps) {
+export function TraceWaterfallView({ detail, isLoading, isError, onBack, getUserProfileHref }: TraceWaterfallViewProps) {
   const t = useExtracted();
   const [selectedSpanId, setSelectedSpanId] = useState<string | null>(null);
   const [filter, setFilter] = useState<SpanFilter>("all");
@@ -196,7 +200,23 @@ export function TraceWaterfallView({ detail, isLoading, isError, onBack }: Trace
               </button>
             </div>
             <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
-              {summary.user_id && <span>{summary.user_id}</span>}
+              {summary.user_id &&
+                (summary.rybbit_user_id && getUserProfileHref ? (
+                  <Link
+                    href={getUserProfileHref(summary.rybbit_user_id)}
+                    prefetch={false}
+                    className="inline-flex items-center gap-1 font-medium text-emerald-600 hover:underline dark:text-emerald-400"
+                  >
+                    <User className="h-3 w-3" />
+                    <span>{summary.user_display_name || summary.user_id}</span>
+                    {summary.user_display_name && summary.user_display_name !== summary.user_id && (
+                      <span className="font-normal text-neutral-500 dark:text-neutral-400">({summary.user_id})</span>
+                    )}
+                    <ArrowUpRight className="h-3 w-3" />
+                  </Link>
+                ) : (
+                  <span>{summary.user_display_name || summary.user_id}</span>
+                ))}
               {summary.models.length > 0 && <span>{summary.models.join(", ")}</span>}
               <span>
                 {formatTimeOnlyMs(summary.start_ms)} → {formatTimeOnlyMs(summary.end_ms)}

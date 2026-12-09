@@ -57,11 +57,13 @@ export interface AiTimeSeriesPoint {
   avg_generation_ms: number | null;
   p95_generation_ms: number | null;
   avg_ttft_ms: number | null;
+  generation_ms: number;
   prefill_ms: number;
   decode_ms: number;
   overhead_ms: number;
   guardrails_ms: number;
   tool_ms: number;
+  launch_ms: number;
 }
 
 export interface AiModelRow {
@@ -104,6 +106,8 @@ export interface AiToolRow {
 
 export interface AiUserRow {
   user_id: string;
+  rybbit_user_id: string | null;
+  user_display_name: string | null;
   traces: number;
   generations: number;
   tool_calls: number;
@@ -123,6 +127,8 @@ export interface AiTraceRow {
   status_code: "ok" | "warning" | "error";
   status_message: string;
   user_id: string;
+  rybbit_user_id: string | null;
+  user_display_name: string | null;
   session_id: string;
   model: string;
   provider: string;
@@ -222,6 +228,8 @@ export interface AiTraceSummary {
   status_code: "ok" | "warning" | "error";
   status_message: string;
   user_id: string;
+  rybbit_user_id: string | null;
+  user_display_name: string | null;
   session_id: string;
   models: string[];
   providers: string[];

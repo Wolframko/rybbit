@@ -1,7 +1,8 @@
 "use client";
 
-import { AlertCircle, AlertTriangle, ArrowUpDown, CheckCircle2, ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { AlertCircle, AlertTriangle, ArrowUpDown, ArrowUpRight, CheckCircle2, ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { useExtracted } from "next-intl";
+import Link from "next/link";
 import { useState } from "react";
 import type { AiTraceRow } from "@/api/analytics/endpoints/ai";
 import { Button } from "@/components/ui/button";
@@ -26,6 +27,7 @@ interface AiTracesTableProps {
   onStatusChange: (status: string) => void;
   onSortChange: (sortBy: string) => void;
   onSelectTrace: (traceId: string) => void;
+  getUserProfileHref?: (rybbitUserId: string) => string;
 }
 
 export function AiTracesTable({
@@ -43,6 +45,7 @@ export function AiTracesTable({
   onStatusChange,
   onSortChange,
   onSelectTrace,
+  getUserProfileHref,
 }: AiTracesTableProps) {
   const t = useExtracted();
   const [draftSearch, setDraftSearch] = useState(search);
@@ -185,13 +188,26 @@ export function AiTracesTable({
                       )}
                     </td>
 
-                    <td className="px-3 py-2.5 max-w-[180px]">
+                    <td className="px-3 py-2.5 max-w-[200px]">
                       <div className="truncate font-medium text-neutral-800 dark:text-neutral-200">
                         {trace.model || "—"}
                       </div>
-                      <div className="truncate text-[11px] text-neutral-500 dark:text-neutral-400">
-                        {trace.user_id || "—"}
-                        {trace.provider ? ` · ${trace.provider}` : ""}
+                      <div className="flex items-center gap-1 truncate text-[11px] text-neutral-500 dark:text-neutral-400">
+                        {trace.rybbit_user_id && getUserProfileHref ? (
+                          <Link
+                            href={getUserProfileHref(trace.rybbit_user_id)}
+                            prefetch={false}
+                            onClick={e => e.stopPropagation()}
+                            title={trace.user_id}
+                            className="inline-flex min-w-0 items-center gap-0.5 truncate text-emerald-600 hover:underline dark:text-emerald-400"
+                          >
+                            <span className="truncate">{trace.user_display_name || trace.user_id}</span>
+                            <ArrowUpRight className="h-2.5 w-2.5 shrink-0" />
+                          </Link>
+                        ) : (
+                          <span className="truncate">{trace.user_display_name || trace.user_id || "—"}</span>
+                        )}
+                        {trace.provider ? <span className="shrink-0">· {trace.provider}</span> : null}
                       </div>
                     </td>
 

@@ -8,11 +8,14 @@ import {
   type QuerySpec,
 } from "../analytics/utils/analyticsQuery.js";
 import { resolveTimeWindow, type TimeWindowParams } from "../analytics/utils/timeWindow.js";
+import { resolveAiUsersToProfiles, resolveUserFilterAliases } from "./userProfileLink.js";
 
 export interface AiFilterQuery extends TimeWindowParams {
   model?: string;
   provider?: string;
+  scope?: "runs" | "gpu" | "all";
   user_id?: string;
+  user_ids?: string[];
   status?: string;
   session_id?: string;
   search?: string;
@@ -21,6 +24,23 @@ export interface AiFilterQuery extends TimeWindowParams {
   sort_dir?: string;
   limit?: number | string;
   page?: number | string;
+}
+
+const STANDALONE_INFERENCE_EXPR = "(service_name = 'strata-inference' AND parent_span_id = '')";
+
+function applyScopeWhere(where: string, query: AiFilterQuery): { scopedWhere: string; isGpuScope: boolean } {
+  const isGpuScope = query.scope === "gpu" || query.provider?.trim() === "strata-gpu";
+  if (query.scope === "all") {
+    return { scopedWhere: where, isGpuScope: false };
+  }
+  if (isGpuScope) {
+    if (query.provider?.trim()) {
+      return { scopedWhere: where, isGpuScope: true };
+    }
+    return { scopedWhere: `${where} AND ${STANDALONE_INFERENCE_EXPR}`, isGpuScope: true };
+  }
+  // Default "runs" scope excludes standalone engine spans so agent runs/tokens/durations are never double-counted.
+  return { scopedWhere: `${where} AND NOT ${STANDALONE_INFERENCE_EXPR}`, isGpuScope: false };
 }
 
 const VALID_BUCKETS = new Set<TimeBucket>([
@@ -63,7 +83,14 @@ function buildAiFilters(
     clauses.push("provider = {provider:String}");
     params.provider = query.provider.trim();
   }
-  if (query.user_id && query.user_id.trim()) {
+  const resolvedUserIds = query.user_ids?.map(id => id.trim()).filter(Boolean) ?? [];
+  if (resolvedUserIds.length > 1) {
+    clauses.push("user_id IN {userIds:Array(String)}");
+    params.userIds = resolvedUserIds;
+  } else if (resolvedUserIds.length === 1) {
+    clauses.push("user_id = {userId:String}");
+    params.userId = resolvedUserIds[0];
+  } else if (query.user_id && query.user_id.trim()) {
     clauses.push("user_id = {userId:String}");
     params.userId = query.user_id.trim();
   }
@@ -106,15 +133,16 @@ function round2(v: number): number {
 
 export function buildAiOverviewQuery(siteId: number, query: AiFilterQuery): QuerySpec {
   const { where, params } = buildAiFilters(siteId, query);
+  const { scopedWhere } = applyScopeWhere(where, query);
   const sql = `
     WITH trace_rollups AS (
       SELECT
         trace_id,
         maxIf(duration_ms, parent_span_id = '') AS root_duration_ms,
         greatest(toFloat64(dateDiff('millisecond', min(start_time), max(end_time))), max(duration_ms)) AS span_wall_ms,
-        countIf(status_code = 'error') > 0 AS has_error
+        countIf(status_code = 'error' AND observation_type != 'tool') > 0 AS has_error
       FROM ai_observations
-      WHERE ${where}
+      WHERE ${scopedWhere}
       GROUP BY trace_id
     ),
     span_stats AS (
@@ -141,6 +169,7 @@ export function buildAiOverviewQuery(siteId: number, query: AiFilterQuery): Quer
         avgIf(ttft_ms, observation_type = 'generation' AND ttft_ms IS NOT NULL) AS avg_ttft_ms,
         quantileIf(0.95)(ttft_ms, observation_type = 'generation' AND ttft_ms IS NOT NULL) AS p95_ttft_ms,
         sumIf(duration_ms, observation_type = 'generation') AS total_generation_ms,
+        sumIf(duration_ms, observation_type = 'generation' AND (prefill_ms IS NOT NULL OR decode_ms IS NOT NULL)) AS profiled_generation_ms,
         sumIf(coalesce(prefill_ms, 0), observation_type = 'generation') AS total_prefill_ms,
         sumIf(coalesce(decode_ms, 0), observation_type = 'generation') AS total_decode_ms,
         sumIf(coalesce(overhead_ms, 0), observation_type = 'generation') AS total_overhead_ms,
@@ -151,6 +180,20 @@ export function buildAiOverviewQuery(siteId: number, query: AiFilterQuery): Quer
         avgIf(prefill_tok_s, observation_type = 'generation' AND prefill_tok_s IS NOT NULL) AS avg_prefill_tok_s,
         avgIf(decode_tok_s, observation_type = 'generation' AND decode_tok_s IS NOT NULL) AS avg_decode_tok_s,
         countIf(observation_type = 'generation' AND (prefill_ms IS NOT NULL OR decode_ms IS NOT NULL)) AS profiled_generations
+      FROM ai_observations
+      WHERE ${scopedWhere}
+    ),
+    gpu_stats AS (
+      SELECT
+        countIf(observation_type = 'generation' AND (prefill_ms IS NOT NULL OR decode_ms IS NOT NULL)) AS gpu_profiled_generations,
+        sumIf(duration_ms, observation_type = 'generation' AND (prefill_ms IS NOT NULL OR decode_ms IS NOT NULL)) AS gpu_profiled_generation_ms,
+        sumIf(coalesce(prefill_ms, 0), observation_type = 'generation' AND (prefill_ms IS NOT NULL OR decode_ms IS NOT NULL)) AS gpu_prefill_ms,
+        sumIf(coalesce(decode_ms, 0), observation_type = 'generation' AND (prefill_ms IS NOT NULL OR decode_ms IS NOT NULL)) AS gpu_decode_ms,
+        sumIf(coalesce(overhead_ms, 0), observation_type = 'generation' AND (prefill_ms IS NOT NULL OR decode_ms IS NOT NULL)) AS gpu_overhead_ms,
+        avgIf(prefill_tok_s, observation_type = 'generation' AND prefill_tok_s IS NOT NULL) AS gpu_avg_prefill_tok_s,
+        avgIf(decode_tok_s, observation_type = 'generation' AND decode_tok_s IS NOT NULL) AS gpu_avg_decode_tok_s,
+        sumIf(draft_tokens, observation_type = 'generation') AS gpu_draft_tokens,
+        sumIf(draft_accepted_tokens, observation_type = 'generation') AS gpu_draft_accepted_tokens
       FROM ai_observations
       WHERE ${where}
     ),
@@ -163,16 +206,19 @@ export function buildAiOverviewQuery(siteId: number, query: AiFilterQuery): Quer
         quantile(0.99)(if(root_duration_ms > 0, root_duration_ms, span_wall_ms)) AS p99_trace_ms
       FROM trace_rollups
     )
-    SELECT s.*, t.*
+    SELECT s.*, t.*, g.*
     FROM span_stats s
     CROSS JOIN trace_latency t
+    CROSS JOIN gpu_stats g
   `;
   return { query: sql, params };
 }
 
 export const getAiOverview = analyticsRoute("AI overview", async (req: FastifyRequest, reply: FastifyReply) => {
   const siteId = Number((req.params as { siteId: string }).siteId);
-  const query = req.query as AiFilterQuery;
+  const rawQuery = req.query as AiFilterQuery;
+  const user_ids = await resolveUserFilterAliases(siteId, rawQuery.user_id);
+  const query: AiFilterQuery = user_ids.length > 0 ? { ...rawQuery, user_ids } : rawQuery;
   const rows = await runAnalyticsQuery<Record<string, unknown>>(buildAiOverviewQuery(siteId, query));
   const row = rows[0] ?? {};
 
@@ -181,9 +227,10 @@ export const getAiOverview = analyticsRoute("AI overview", async (req: FastifyRe
   const errorTraces = num(row.error_traces);
   const inputTokens = num(row.input_tokens);
   const cacheReadTokens = num(row.cache_read_tokens);
-  const draftTokens = num(row.draft_tokens);
-  const draftAcceptedTokens = num(row.draft_accepted_tokens);
+  const draftTokens = num(row.draft_tokens) || num(row.gpu_draft_tokens);
+  const draftAcceptedTokens = num(row.draft_tokens) > 0 ? num(row.draft_accepted_tokens) : num(row.gpu_draft_accepted_tokens);
   const totalGenerationMs = num(row.total_generation_ms);
+  const profiledGenerationMs = num(row.profiled_generation_ms);
   const totalPrefillMs = num(row.total_prefill_ms);
   const totalDecodeMs = num(row.total_decode_ms);
   const totalOverheadMs = num(row.total_overhead_ms);
@@ -191,9 +238,19 @@ export const getAiOverview = analyticsRoute("AI overview", async (req: FastifyRe
   const totalQueueMs = num(row.total_queue_ms);
   const profiledGenerations = num(row.profiled_generations);
 
-  const gpuMs = totalPrefillMs + totalDecodeMs;
-  const gpuEfficiencyPct = totalGenerationMs > 0 && profiledGenerations > 0 ? round1((gpuMs / totalGenerationMs) * 100) : null;
-  const overheadPct = totalGenerationMs > 0 && profiledGenerations > 0 ? round1((totalOverheadMs / totalGenerationMs) * 100) : null;
+  // When agent runs lack inline GPU timings (e.g. stripped by LiteLLM), surface hardware KPIs
+  // from profiled inference spans in the same window without double-counting run totals.
+  const useFallbackGpu = profiledGenerations === 0 && num(row.gpu_profiled_generations) > 0;
+  const effProfiledCount = useFallbackGpu ? num(row.gpu_profiled_generations) : profiledGenerations;
+  const effProfiledMs = useFallbackGpu ? num(row.gpu_profiled_generation_ms) : profiledGenerationMs;
+  const effGpuMs = useFallbackGpu ? num(row.gpu_prefill_ms) + num(row.gpu_decode_ms) : totalPrefillMs + totalDecodeMs;
+  const effOverheadMs = useFallbackGpu ? num(row.gpu_overhead_ms) : totalOverheadMs;
+
+  const gpuEfficiencyPct = effProfiledMs > 0 && effProfiledCount > 0 ? round1((effGpuMs / effProfiledMs) * 100) : null;
+  const overheadPct = effProfiledMs > 0 && effProfiledCount > 0 ? round1((effOverheadMs / effProfiledMs) * 100) : null;
+  const avgOverheadPerTurnMs = effProfiledCount > 0 ? round1(effOverheadMs / effProfiledCount) : null;
+  const avgPrefillTokS = nullableNum(row.avg_prefill_tok_s) ?? nullableNum(row.gpu_avg_prefill_tok_s);
+  const avgDecodeTokS = nullableNum(row.avg_decode_tok_s) ?? nullableNum(row.gpu_avg_decode_tok_s);
 
   return reply.send({
     data: {
@@ -235,18 +292,19 @@ export const getAiOverview = analyticsRoute("AI overview", async (req: FastifyRe
       total_queue_ms: round1(totalQueueMs),
       total_tool_ms: round1(num(row.total_tool_ms)),
       total_launch_ms: round1(num(row.total_launch_ms)),
-      profiled_generations: profiledGenerations,
+      profiled_generations: effProfiledCount,
       gpu_efficiency_pct: gpuEfficiencyPct,
       overhead_pct: overheadPct,
-      avg_overhead_per_turn_ms: profiledGenerations > 0 ? round1(totalOverheadMs / profiledGenerations) : null,
-      avg_prefill_tok_s: nullableNum(row.avg_prefill_tok_s),
-      avg_decode_tok_s: nullableNum(row.avg_decode_tok_s),
+      avg_overhead_per_turn_ms: avgOverheadPerTurnMs,
+      avg_prefill_tok_s: avgPrefillTokS,
+      avg_decode_tok_s: avgDecodeTokS,
     },
   });
 });
 
 export function buildAiTimeSeriesQuery(siteId: number, query: AiFilterQuery): QuerySpec {
   const { where, params, timeWindow } = buildAiFilters(siteId, query);
+  const { scopedWhere } = applyScopeWhere(where, query);
   const bucket = resolveBucket(query.bucket);
   const bucketExpr = timeWindow.bucketed("start_time", bucket);
   const fillClause = timeWindow.fill(bucket);
@@ -264,13 +322,15 @@ export function buildAiTimeSeriesQuery(siteId: number, query: AiFilterQuery): Qu
       avgIf(duration_ms, observation_type = 'generation') AS avg_generation_ms,
       quantileIf(0.95)(duration_ms, observation_type = 'generation') AS p95_generation_ms,
       avgIf(ttft_ms, observation_type = 'generation' AND ttft_ms IS NOT NULL) AS avg_ttft_ms,
+      sumIf(duration_ms, observation_type = 'generation') AS generation_ms,
       sumIf(coalesce(prefill_ms, 0), observation_type = 'generation') AS prefill_ms,
       sumIf(coalesce(decode_ms, 0), observation_type = 'generation') AS decode_ms,
       sumIf(coalesce(overhead_ms, 0), observation_type = 'generation') AS overhead_ms,
       sumIf(coalesce(guardrails_ms, 0), observation_type = 'generation') AS guardrails_ms,
-      sumIf(duration_ms, observation_type = 'tool') AS tool_ms
+      sumIf(duration_ms, observation_type = 'tool') AS tool_ms,
+      sumIf(duration_ms, observation_type = 'span' AND name = 'workspace start') AS launch_ms
     FROM ai_observations
-    WHERE ${where}
+    WHERE ${scopedWhere}
     GROUP BY time
     ORDER BY time ASC
     ${fillClause}
@@ -281,7 +341,9 @@ export function buildAiTimeSeriesQuery(siteId: number, query: AiFilterQuery): Qu
 
 export const getAiTimeSeries = analyticsRoute("AI time series", async (req: FastifyRequest, reply: FastifyReply) => {
   const siteId = Number((req.params as { siteId: string }).siteId);
-  const query = req.query as AiFilterQuery;
+  const rawQuery = req.query as AiFilterQuery;
+  const user_ids = await resolveUserFilterAliases(siteId, rawQuery.user_id);
+  const query: AiFilterQuery = user_ids.length > 0 ? { ...rawQuery, user_ids } : rawQuery;
   const rows = await runAnalyticsQuery<Record<string, unknown>>(buildAiTimeSeriesQuery(siteId, query));
 
   const data = rows.map(row => ({
@@ -296,11 +358,13 @@ export const getAiTimeSeries = analyticsRoute("AI time series", async (req: Fast
     avg_generation_ms: nullableNum(row.avg_generation_ms),
     p95_generation_ms: nullableNum(row.p95_generation_ms),
     avg_ttft_ms: nullableNum(row.avg_ttft_ms),
+    generation_ms: round1(num(row.generation_ms)),
     prefill_ms: round1(num(row.prefill_ms)),
     decode_ms: round1(num(row.decode_ms)),
     overhead_ms: round1(num(row.overhead_ms)),
     guardrails_ms: round1(num(row.guardrails_ms)),
     tool_ms: round1(num(row.tool_ms)),
+    launch_ms: round1(num(row.launch_ms)),
   }));
 
   return reply.send({ data });
@@ -323,6 +387,7 @@ export function buildAiModelsQuery(siteId: number, query: AiFilterQuery): QueryS
       avgIf(overhead_ms, overhead_ms IS NOT NULL) AS avg_overhead_ms,
       avgIf(guardrails_ms, guardrails_ms IS NOT NULL) AS avg_guardrails_ms,
       sum(duration_ms) AS total_duration_ms,
+      sumIf(duration_ms, prefill_ms IS NOT NULL OR decode_ms IS NOT NULL) AS profiled_duration_ms,
       sum(coalesce(prefill_ms, 0)) AS total_prefill_ms,
       sum(coalesce(decode_ms, 0)) AS total_decode_ms,
       sum(coalesce(overhead_ms, 0)) AS total_overhead_ms,
@@ -347,7 +412,9 @@ export function buildAiModelsQuery(siteId: number, query: AiFilterQuery): QueryS
 
 export const getAiModels = analyticsRoute("AI models", async (req: FastifyRequest, reply: FastifyReply) => {
   const siteId = Number((req.params as { siteId: string }).siteId);
-  const query = req.query as AiFilterQuery;
+  const rawQuery = req.query as AiFilterQuery;
+  const user_ids = await resolveUserFilterAliases(siteId, rawQuery.user_id);
+  const query: AiFilterQuery = user_ids.length > 0 ? { ...rawQuery, user_ids } : rawQuery;
   const rows = await runAnalyticsQuery<Record<string, unknown>>(buildAiModelsQuery(siteId, query));
 
   const data = rows.map(row => {
@@ -358,8 +425,10 @@ export const getAiModels = analyticsRoute("AI models", async (req: FastifyReques
     const draftTokens = num(row.draft_tokens);
     const draftAccepted = num(row.draft_accepted_tokens);
     const totalDuration = num(row.total_duration_ms);
+    const profiledDuration = num(row.profiled_duration_ms);
     const profiled = num(row.profiled_calls);
     const gpuMs = num(row.total_prefill_ms) + num(row.total_decode_ms);
+    const effDenom = profiledDuration > 0 ? profiledDuration : totalDuration;
 
     return {
       provider: String(row.provider || "unknown"),
@@ -375,7 +444,7 @@ export const getAiModels = analyticsRoute("AI models", async (req: FastifyReques
       avg_decode_ms: nullableNum(row.avg_decode_ms),
       avg_overhead_ms: nullableNum(row.avg_overhead_ms),
       avg_guardrails_ms: nullableNum(row.avg_guardrails_ms),
-      gpu_efficiency_pct: profiled > 0 && totalDuration > 0 ? round1((gpuMs / totalDuration) * 100) : null,
+      gpu_efficiency_pct: profiled > 0 && effDenom > 0 ? round1((gpuMs / effDenom) * 100) : null,
       avg_prefill_tok_s: nullableNum(row.avg_prefill_tok_s),
       avg_decode_tok_s: nullableNum(row.avg_decode_tok_s),
       input_tokens: inputTokens,
@@ -393,6 +462,7 @@ export const getAiModels = analyticsRoute("AI models", async (req: FastifyReques
 
 export function buildAiToolsQuery(siteId: number, query: AiFilterQuery): QuerySpec {
   const { where, params } = buildAiFilters(siteId, query);
+  const { scopedWhere } = applyScopeWhere(where, query);
   const sql = `
     SELECT
       name,
@@ -404,7 +474,7 @@ export function buildAiToolsQuery(siteId: number, query: AiFilterQuery): QuerySp
       quantile(0.95)(duration_ms) AS p95_duration_ms,
       max(duration_ms) AS max_duration_ms
     FROM ai_observations
-    WHERE ${where} AND observation_type = 'tool'
+    WHERE ${scopedWhere} AND observation_type = 'tool'
     GROUP BY name
     ORDER BY total_duration_ms DESC
     LIMIT 100
@@ -414,7 +484,9 @@ export function buildAiToolsQuery(siteId: number, query: AiFilterQuery): QuerySp
 
 export const getAiTools = analyticsRoute("AI tools", async (req: FastifyRequest, reply: FastifyReply) => {
   const siteId = Number((req.params as { siteId: string }).siteId);
-  const query = req.query as AiFilterQuery;
+  const rawQuery = req.query as AiFilterQuery;
+  const user_ids = await resolveUserFilterAliases(siteId, rawQuery.user_id);
+  const query: AiFilterQuery = user_ids.length > 0 ? { ...rawQuery, user_ids } : rawQuery;
   const rows = await runAnalyticsQuery<Record<string, unknown>>(buildAiToolsQuery(siteId, query));
 
   const data = rows.map(row => {
@@ -438,6 +510,7 @@ export const getAiTools = analyticsRoute("AI tools", async (req: FastifyRequest,
 
 export function buildAiUsersQuery(siteId: number, query: AiFilterQuery): QuerySpec {
   const { where, params } = buildAiFilters(siteId, query);
+  const { scopedWhere } = applyScopeWhere(where, query);
   const sql = `
     SELECT
       user_id,
@@ -452,7 +525,7 @@ export function buildAiUsersQuery(siteId: number, query: AiFilterQuery): QuerySp
       sumIf(duration_ms, observation_type = 'generation') AS total_generation_ms,
       sum(cost_usd) AS cost_usd
     FROM ai_observations
-    WHERE ${where} AND user_id != ''
+    WHERE ${scopedWhere} AND user_id != ''
     GROUP BY user_id
     ORDER BY traces DESC
     LIMIT 100
@@ -462,14 +535,24 @@ export function buildAiUsersQuery(siteId: number, query: AiFilterQuery): QuerySp
 
 export const getAiUsers = analyticsRoute("AI users", async (req: FastifyRequest, reply: FastifyReply) => {
   const siteId = Number((req.params as { siteId: string }).siteId);
-  const query = req.query as AiFilterQuery;
+  const rawQuery = req.query as AiFilterQuery;
+  const user_ids = await resolveUserFilterAliases(siteId, rawQuery.user_id);
+  const query: AiFilterQuery = user_ids.length > 0 ? { ...rawQuery, user_ids } : rawQuery;
   const rows = await runAnalyticsQuery<Record<string, unknown>>(buildAiUsersQuery(siteId, query));
+  const linkedProfiles = await resolveAiUsersToProfiles(
+    siteId,
+    rows.map(r => String(r.user_id || ""))
+  );
 
   const data = rows.map(row => {
+    const userId = String(row.user_id);
+    const linked = linkedProfiles.get(userId);
     const inputTokens = num(row.input_tokens);
     const cacheReadTokens = num(row.cache_read_tokens);
     return {
-      user_id: String(row.user_id),
+      user_id: userId,
+      rybbit_user_id: linked?.rybbit_user_id ?? null,
+      user_display_name: linked?.user_display_name ?? null,
       traces: num(row.traces),
       generations: num(row.generations),
       tool_calls: num(row.tool_calls),
@@ -500,6 +583,7 @@ export function buildAiTracesQueries(
   query: AiFilterQuery
 ): { dataSpec: QuerySpec; countSpec: QuerySpec } {
   const { where, params } = buildAiFilters(siteId, query);
+  const { scopedWhere } = applyScopeWhere(where, query);
   const sortCol = TRACE_SORT_COLUMNS[query.sort_by ?? ""] ?? "trace_start_time";
   const sortDir = query.sort_dir === "asc" ? "ASC" : "DESC";
   const { limitStatement, offsetStatement } = getPaginationStatements(query, 25, false);
@@ -515,9 +599,9 @@ export function buildAiTracesQueries(
         any(name)
       ) AS trace_label,
       if(
-        countIf(status_code = 'error') > 0,
+        countIf(status_code = 'error' AND observation_type != 'tool') > 0,
         'error',
-        if(countIf(status_code = 'warning') > 0, 'warning', 'ok')
+        if(countIf(status_code = 'warning' OR (status_code = 'error' AND observation_type = 'tool')) > 0, 'warning', 'ok')
       ) AS trace_status_code,
       coalesce(
         nullIf(anyIf(status_message, status_code = 'error' AND status_message != ''), ''),
@@ -545,6 +629,7 @@ export function buildAiTracesQueries(
       sumIf(total_tokens, observation_type = 'generation') AS sum_total_tokens,
       sum(cost_usd) AS sum_cost_usd,
       sumIf(duration_ms, observation_type = 'generation') AS generation_ms,
+      sumIf(duration_ms, observation_type = 'generation' AND (prefill_ms IS NOT NULL OR decode_ms IS NOT NULL)) AS profiled_generation_ms,
       sumIf(coalesce(prefill_ms, 0), observation_type = 'generation') AS sum_prefill_ms,
       sumIf(coalesce(decode_ms, 0), observation_type = 'generation') AS sum_decode_ms,
       sumIf(coalesce(overhead_ms, 0), observation_type = 'generation') AS sum_overhead_ms,
@@ -557,7 +642,7 @@ export function buildAiTracesQueries(
       avgIf(decode_tok_s, observation_type = 'generation' AND decode_tok_s IS NOT NULL) AS avg_decode_tok_s,
       substring(anyIf(input, parent_span_id = '' AND input != ''), 1, 240) AS input_preview
     FROM ai_observations
-    WHERE ${where}
+    WHERE ${scopedWhere}
     GROUP BY trace_id
     ORDER BY ${sortCol} ${sortDir}
     ${limitStatement}
@@ -567,7 +652,7 @@ export function buildAiTracesQueries(
   const countSql = `
     SELECT uniqExact(trace_id) AS totalCount
     FROM ai_observations
-    WHERE ${where}
+    WHERE ${scopedWhere}
   `;
 
   return {
@@ -578,24 +663,36 @@ export function buildAiTracesQueries(
 
 export const getAiTraces = analyticsRoute("AI traces", async (req: FastifyRequest, reply: FastifyReply) => {
   const siteId = Number((req.params as { siteId: string }).siteId);
-  const query = req.query as AiFilterQuery;
+  const rawQuery = req.query as AiFilterQuery;
+  const user_ids = await resolveUserFilterAliases(siteId, rawQuery.user_id);
+  const query: AiFilterQuery = user_ids.length > 0 ? { ...rawQuery, user_ids } : rawQuery;
   const { dataSpec, countSpec } = buildAiTracesQueries(siteId, query);
   const { data: rows, totalCount } = await runPaginatedQuery<Record<string, unknown>>(dataSpec, countSpec);
+  const linkedProfiles = await resolveAiUsersToProfiles(
+    siteId,
+    rows.map(r => String(r.trace_user_id || ""))
+  );
 
   const data = rows.map(row => {
+    const userId = String(row.trace_user_id || "");
+    const linked = linkedProfiles.get(userId);
     const inputTokens = num(row.sum_input_tokens);
     const cacheReadTokens = num(row.sum_cache_read_tokens);
     const generationMs = num(row.generation_ms);
+    const profiledGenerationMs = num(row.profiled_generation_ms);
     const prefillMs = num(row.sum_prefill_ms);
     const decodeMs = num(row.sum_decode_ms);
     const profiled = num(row.profiled_generations);
+    const effDenom = profiledGenerationMs > 0 ? profiledGenerationMs : generationMs;
 
     return {
       trace_id: String(row.trace_id),
       trace_name: String(row.trace_label || "trace"),
       status_code: String(row.trace_status_code || "ok"),
       status_message: String(row.trace_status_message || ""),
-      user_id: String(row.trace_user_id || ""),
+      user_id: userId,
+      rybbit_user_id: linked?.rybbit_user_id ?? null,
+      user_display_name: linked?.user_display_name ?? null,
       session_id: String(row.trace_session_id || ""),
       model: String(row.trace_model || ""),
       provider: String(row.trace_provider || ""),
@@ -622,7 +719,7 @@ export const getAiTraces = analyticsRoute("AI traces", async (req: FastifyReques
       tool_ms: round1(num(row.tool_ms)),
       launch_ms: round1(num(row.launch_ms)),
       gpu_efficiency_pct:
-        profiled > 0 && generationMs > 0 ? round1(((prefillMs + decodeMs) / generationMs) * 100) : null,
+        profiled > 0 && effDenom > 0 ? round1(((prefillMs + decodeMs) / effDenom) * 100) : null,
       avg_ttft_ms: nullableNum(row.avg_ttft_ms),
       avg_prefill_tok_s: nullableNum(row.avg_prefill_tok_s),
       avg_decode_tok_s: nullableNum(row.avg_decode_tok_s),
@@ -704,6 +801,7 @@ export function summarizeTraceSpans(spans: AiTraceSpan[]) {
   let maxEnd = 0;
 
   let generationWallMs = 0;
+  let profiledGenerationWallMs = 0;
   let prefillMs = 0;
   let decodeMs = 0;
   let overheadMs = 0;
@@ -716,6 +814,7 @@ export function summarizeTraceSpans(spans: AiTraceSpan[]) {
   let profiledTurns = 0;
   let toolCalls = 0;
   let errorCount = 0;
+  let hardErrorCount = 0;
 
   let inputTokens = 0;
   let cacheReadTokens = 0;
@@ -741,7 +840,10 @@ export function summarizeTraceSpans(spans: AiTraceSpan[]) {
     if (eMs > maxEnd) maxEnd = eMs;
 
     for (const tag of s.tags) tags.add(tag);
-    if (s.status_code === "error") errorCount++;
+    if (s.status_code === "error") {
+      errorCount++;
+      if (s.observation_type !== "tool") hardErrorCount++;
+    }
     costUsd += s.cost_usd;
 
     if (s.observation_type === "generation") {
@@ -751,6 +853,7 @@ export function summarizeTraceSpans(spans: AiTraceSpan[]) {
       if (s.provider) providers.add(s.provider);
       if (s.prefill_ms !== null || s.decode_ms !== null) {
         profiledTurns++;
+        profiledGenerationWallMs += s.duration_ms;
         prefillMs += s.prefill_ms ?? 0;
         decodeMs += s.decode_ms ?? 0;
         overheadMs += s.overhead_ms ?? 0;
@@ -786,12 +889,13 @@ export function summarizeTraceSpans(spans: AiTraceSpan[]) {
   const avg = (arr: number[]) => (arr.length > 0 ? round1(arr.reduce((a, b) => a + b, 0) / arr.length) : null);
   const cacheHitRate = inputTokens > 0 ? round1((cacheReadTokens / inputTokens) * 100) : 0;
   const draftAcceptRate = draftTokens > 0 ? round1((draftAccepted / draftTokens) * 100) : null;
-  const gpuEfficiencyPct = profiledTurns > 0 && generationWallMs > 0 ? round1((gpuMs / generationWallMs) * 100) : null;
-  const overheadPct = profiledTurns > 0 && generationWallMs > 0 ? round1((overheadMs / generationWallMs) * 100) : null;
+  const effDenom = profiledGenerationWallMs > 0 ? profiledGenerationWallMs : generationWallMs;
+  const gpuEfficiencyPct = profiledTurns > 0 && effDenom > 0 ? round1((gpuMs / effDenom) * 100) : null;
+  const overheadPct = profiledTurns > 0 && effDenom > 0 ? round1((overheadMs / effDenom) * 100) : null;
 
   const insights: BottleneckInsight[] = [];
-  if (profiledTurns > 0 && generationWallMs > 0 && overheadMs / generationWallMs >= 0.12 && overheadMs >= 500) {
-    const pct = round1((overheadMs / generationWallMs) * 100);
+  if (profiledTurns > 0 && effDenom > 0 && overheadMs / effDenom >= 0.12 && overheadMs >= 500) {
+    const pct = round1((overheadMs / effDenom) * 100);
     const perTurn = round1(overheadMs / profiledTurns);
     insights.push({
       kind: "overhead",
@@ -843,7 +947,7 @@ export function summarizeTraceSpans(spans: AiTraceSpan[]) {
   return {
     trace_id: root.trace_id,
     trace_name: root.trace_name || root.name,
-    status_code: errorCount > 0 ? "error" : spans.some(s => s.status_code === "warning") ? "warning" : "ok",
+    status_code: hardErrorCount > 0 ? "error" : errorCount > 0 || spans.some(s => s.status_code === "warning") ? "warning" : "ok",
     status_message: spans.find(s => s.status_code === "error" && s.status_message)?.status_message ?? root.status_message,
     user_id: spans.find(s => s.user_id)?.user_id ?? "",
     session_id: spans.find(s => s.session_id)?.session_id ?? "",
@@ -973,5 +1077,23 @@ export const getAiTraceDetail = analyticsRoute("AI trace detail", async (req: Fa
   });
 
   const summary = summarizeTraceSpans(spans);
-  return reply.send({ data: { summary, spans } });
+  if (summary && summary.user_id) {
+    const linked = (await resolveAiUsersToProfiles(siteId, [summary.user_id])).get(summary.user_id);
+    return reply.send({
+      data: {
+        summary: {
+          ...summary,
+          rybbit_user_id: linked?.rybbit_user_id ?? null,
+          user_display_name: linked?.user_display_name ?? null,
+        },
+        spans,
+      },
+    });
+  }
+  return reply.send({
+    data: {
+      summary: summary ? { ...summary, rybbit_user_id: null, user_display_name: null } : null,
+      spans,
+    },
+  });
 });

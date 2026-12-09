@@ -3232,5 +3232,18 @@
   "IAqayC": "Viewer",
   "4zTRnw": "Read-only access to analytics",
   "Eq5gCU": "Subscription updated",
-  "Dq68m0": "Subscription update failed: {message}"
+  "Dq68m0": "Subscription update failed: {message}",
+  "55Jty5": "{runs} runs · {turns} turns · {tools} tools",
+  "9VcL6Q": "Open user profile",
+  "GAtNQl": "turn",
+  "SkFj+z": "{traces} runs · {tools} tools",
+  "WGkObG": "Clear user filter",
+  "WSZA1W": "Top AI Users",
+  "YP1ZMG": "AI Activity",
+  "fY7Y3F": "Open in AI Observability",
+  "i0E1a7": "{pct} cache hit",
+  "kUklAS": "Agent Runs",
+  "pFK6bJ": "View all",
+  "tpf/co": "GPU Engine",
+  "xaj9Ba": "Provider"
 }

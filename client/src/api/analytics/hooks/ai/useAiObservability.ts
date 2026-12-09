@@ -13,6 +13,7 @@ import type {
 export interface AiQueryFilters {
   model?: string;
   provider?: string;
+  scope?: "runs" | "gpu" | "all";
   user_id?: string;
   status?: string;
   search?: string;
@@ -26,12 +27,13 @@ function cleanParams(obj: Record<string, string | number | undefined>) {
   return out;
 }
 
-export function useAiOverview(filters: AiQueryFilters = {}) {
+export function useAiOverview(filters: AiQueryFilters = {}, options?: { enabled?: boolean }) {
   return useAnalyticsQuery<AiOverview>({
     key: ["ai-overview", filters],
     path: "ai/overview",
     params: cleanParams({ ...filters }),
     useFilters: false,
+    enabled: options?.enabled,
     staleTime: 15_000,
   });
 }
@@ -76,13 +78,17 @@ export function useAiUsers(filters: AiQueryFilters = {}) {
   });
 }
 
-export function useAiTraces(params: AiQueryFilters & { sort_by?: string; sort_dir?: string; limit?: number; page?: number }) {
+export function useAiTraces(
+  params: AiQueryFilters & { sort_by?: string; sort_dir?: string; limit?: number; page?: number },
+  options?: { enabled?: boolean }
+) {
   return useAnalyticsQuery<AiTracesResponse>({
     key: ["ai-traces", params],
     path: "ai/traces",
     params: cleanParams({ ...params }),
     useFilters: false,
     unwrap: false,
+    enabled: options?.enabled,
     staleTime: 15_000,
   });
 }

@@ -40,6 +40,7 @@ import { Skeleton } from "../../../../components/ui/skeleton";
 import { generateName } from "../../../../components/Avatar";
 import { getUserDisplayName } from "../../../../lib/utils";
 import { UserJourneys } from "./components/UserJourneys";
+import { UserAiActivity } from "./components/UserAiActivity";
 import { UserTopPages } from "./components/UserTopPages";
 
 export default function UserPage() {
@@ -215,6 +216,7 @@ export default function UserPage() {
             <UserGoals userId={queryUserId} />
           </div>
           <UserTopPages userId={queryUserId} />
+          <UserAiActivity userId={queryUserId} />
           <UserJourneys userId={queryUserId} />
           <UserSessions
             key={JSON.stringify([queryUserId, selectedDay, time])}

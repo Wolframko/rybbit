@@ -15,15 +15,28 @@ export function AiTracePage() {
   useSetPageTitle(traceId ? `Trace ${traceId.slice(0, 8)}` : "AI Trace");
   const { data, isLoading, isError } = useAiTraceDetail(traceId);
 
+  const { siteId, privateKey } = getSiteRouteContext(pathname);
+
   const handleBack = () => {
-    const { siteId, privateKey } = getSiteRouteContext(pathname);
     if (!siteId) return router.back();
     router.push(privateKey ? `/${siteId}/${privateKey}/ai` : `/${siteId}/ai`);
   };
 
+  const getUserProfileHref = (rybbitUserId: string) => {
+    if (!siteId) return "#";
+    const base = privateKey ? `/${siteId}/${privateKey}/user` : `/${siteId}/user`;
+    return `${base}/${encodeURIComponent(rybbitUserId)}`;
+  };
+
   return (
     <div className="mx-auto max-w-[1360px] p-2 md:p-4">
-      <TraceWaterfallView detail={data} isLoading={isLoading} isError={isError} onBack={handleBack} />
+      <TraceWaterfallView
+        detail={data}
+        isLoading={isLoading}
+        isError={isError}
+        onBack={handleBack}
+        getUserProfileHref={getUserProfileHref}
+      />
     </div>
   );
 }

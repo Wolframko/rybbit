@@ -101,9 +101,9 @@ export function AiOverviewBand({ data, isLoading }: AiOverviewBandProps) {
       label: t("Error Rate"),
       value: data ? formatPercent(data.error_rate) : "—",
       sub: data
-        ? t("{traces} runs · {spans} spans", {
+        ? t("{traces} runs · {tools} tools", {
             traces: data.error_traces.toLocaleString(),
-            spans: data.error_spans.toLocaleString(),
+            tools: data.error_tools.toLocaleString(),
           })
         : "—",
       tone: data && data.error_rate > 5 ? ("error" as const) : data && data.error_rate > 0 ? ("warning" as const) : ("default" as const),

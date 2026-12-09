@@ -12,6 +12,8 @@ const sampleDetail: AiTraceDetail = {
     status_code: "ok",
     status_message: "",
     user_id: "rkhomutov",
+    rybbit_user_id: "cf37e255-85c9-5196-84a6-290682162e5d",
+    user_display_name: "Хомутов Роман",
     session_id: "conv-42",
     models: ["strata"],
     providers: ["local"],
