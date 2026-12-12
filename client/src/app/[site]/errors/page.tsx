@@ -1,30 +1,36 @@
 "use client";
 
+import { Activity, AlertCircle, Bell, Globe, Package } from "lucide-react";
 import { useExtracted } from "next-intl";
-import { useGetErrorNamesPaginated } from "@/api/analytics/hooks/errors/useGetErrorNames";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
 import { ErrorNameItem } from "@/api/analytics/endpoints";
+import { useGetErrorNamesPaginated } from "@/api/analytics/hooks/errors/useGetErrorNames";
 import { Pagination } from "@/components/pagination";
 import { useSetPageTitle } from "@/hooks/useSetPageTitle";
 import { useStore, useTimezone } from "@/lib/store";
 import { cn } from "@/lib/utils";
-import { useEffect, useState } from "react";
 import { DisabledOverlay } from "../../../components/DisabledOverlay";
+import { NothingFound } from "../../../components/NothingFound";
 import { SubHeader } from "../components/SubHeader/SubHeader";
+import { AlertsTab } from "./components/AlertsTab";
+import { EnableErrorTracking } from "./components/EnableErrorTracking";
 import { ErrorListItem } from "./components/ErrorListItem";
 import { ErrorListSkeleton } from "./components/ErrorListSkeleton";
-import { EnableErrorTracking } from "./components/EnableErrorTracking";
-import { NothingFound } from "../../../components/NothingFound";
+import { IssuesWorkbench } from "./components/IssuesWorkbench";
+import { ReleasesTab } from "./components/ReleasesTab";
+import { UptimeTab } from "./components/UptimeTab";
 
-// Number of items per page
 const PAGE_SIZE = 10;
 
-export default function Errors() {
+type ErrorsTab = "issues" | "releases" | "alerts" | "uptime" | "browser";
+const VALID_TABS: readonly ErrorsTab[] = ["issues", "releases", "alerts", "uptime", "browser"];
+
+export function BrowserErrorsView() {
   const t = useExtracted();
   const { site, time, filters } = useStore();
   const timeZone = useTimezone();
 
-  // Anything that changes which errors are listed sends the pager back to page one, and keeps it there:
-  // returning to an earlier scope starts on page one too, not on the page it was left at.
   const scope = JSON.stringify([site, time, filters, timeZone]);
   const [pageState, setPageState] = useState({ scope, pageIndex: 0 });
   const [pageSize, setPageSize] = useState(PAGE_SIZE);
@@ -38,9 +44,6 @@ export default function Errors() {
   };
   const [totalPages, setTotalPages] = useState(0);
 
-  useSetPageTitle("Errors");
-
-  // Get page number (1-based) from pageIndex (0-based)
   const pageNumber = pagination.pageIndex + 1;
 
   const {
@@ -58,7 +61,6 @@ export default function Errors() {
   const errorsDataArray: ErrorNameItem[] | undefined = apiResponse?.data;
   const totalCount: number | undefined = apiResponse?.totalCount;
 
-  // Create a minimal table object with the required pagination methods
   const table = {
     getState: () => ({
       pagination: {
@@ -82,20 +84,15 @@ export default function Errors() {
       if (totalCount !== undefined) {
         const pageCount = Math.ceil(totalCount / pagination.pageSize);
         setTotalPages(pageCount);
-        // The list can shrink under the current page (a refetch, a rolling window): step back to the last
-        // page that has rows instead of showing an empty one.
         if (pagination.pageIndex > 0 && pagination.pageIndex >= pageCount) {
           setPageState({ scope, pageIndex: Math.max(pageCount - 1, 0) });
         }
       } else if (errorsDataArray && errorsDataArray.length === 0 && pagination.pageIndex === 0) {
-        // Fallback if totalCount is somehow undefined but we have an empty array on page 1
         setTotalPages(0);
       } else if (errorsDataArray && errorsDataArray.length < pagination.pageSize) {
-        // Fallback: if less than a full page is returned, assume it's the last
         setTotalPages(pagination.pageIndex + 1);
       }
     } else if (pagination.pageIndex === 0 && isLoadingErrors && !errorsDataArray) {
-      // Initial load, no data yet
       setTotalPages(0);
     }
   }, [
@@ -110,49 +107,104 @@ export default function Errors() {
     scope,
   ]);
 
+  return (
+    <div className="space-y-3">
+      <EnableErrorTracking />
+      {isLoadingErrors ? (
+        <ErrorListSkeleton count={pagination.pageSize} />
+      ) : isErrorErrors ? (
+        <div className="text-center p-8 text-destructive">
+          <p>{t("Error loading errors data")}</p>
+          <p className="text-sm">{errorsError?.toString()}</p>
+        </div>
+      ) : errorsDataArray && errorsDataArray.length > 0 ? (
+        <>
+          <div aria-busy={isFetching} className={cn("transition-opacity", isPlaceholderData && "opacity-60")}>
+            {errorsDataArray.map((errorItem: ErrorNameItem, index: number) => (
+              <ErrorListItem key={`${errorItem.value}-${index}-${pagination.pageIndex}`} errorData={errorItem} />
+            ))}
+          </div>
+          {totalPages > 0 && (
+            <Pagination
+              table={table}
+              data={{ items: errorsDataArray || [], total: totalCount || 0 }}
+              pagination={pagination}
+              setPagination={setPagination}
+              isLoading={isPlaceholderData}
+              itemName={t("errors")}
+            />
+          )}
+        </>
+      ) : (
+        <NothingFound
+          title={t("No error events found")}
+          description={t("Errors will appear here once error tracking is enabled and errors occur on your site.")}
+        />
+      )}
+    </div>
+  );
+}
+
+export default function Errors() {
+  const t = useExtracted();
+  const site = useStore(s => s.site);
+  const searchParams = useSearchParams();
+  const rawTab = searchParams?.get("tab") as ErrorsTab | null;
+  const [tab, setTab] = useState<ErrorsTab>(rawTab && VALID_TABS.includes(rawTab) ? rawTab : "issues");
+  const [releaseFilter, setReleaseFilter] = useState<string>("");
+
+  useSetPageTitle("Errors");
+
   if (!site) {
     return null;
   }
+
+  const tabs: Array<{ id: ErrorsTab; label: string; icon: React.ReactNode }> = [
+    { id: "issues", label: t("Issues"), icon: <AlertCircle className="h-3.5 w-3.5" /> },
+    { id: "releases", label: t("Releases"), icon: <Package className="h-3.5 w-3.5" /> },
+    { id: "alerts", label: t("Alerts"), icon: <Bell className="h-3.5 w-3.5" /> },
+    { id: "uptime", label: t("Uptime"), icon: <Activity className="h-3.5 w-3.5" /> },
+    { id: "browser", label: t("Browser JS"), icon: <Globe className="h-3.5 w-3.5" /> },
+  ];
 
   return (
     <DisabledOverlay message="errors" featurePath="errors">
       <div className="p-2 md:p-4 max-w-[1100px] mx-auto space-y-3">
         <SubHeader />
-        <EnableErrorTracking />
 
-        {/* Skeleton on the first load only. A new page, filter or time range keeps the previous list
-            on screen (placeholder data), dimmed until the answer arrives. */}
-        {isLoadingErrors ? (
-          <ErrorListSkeleton count={pagination.pageSize} />
-        ) : isErrorErrors ? (
-          <div className="text-center p-8 text-destructive">
-            <p>{t("Error loading errors data")}</p>
-            <p className="text-sm">{errorsError?.toString()}</p>
-          </div>
-        ) : errorsDataArray && errorsDataArray.length > 0 ? (
-          <>
-            <div aria-busy={isFetching} className={cn("transition-opacity", isPlaceholderData && "opacity-60")}>
-              {errorsDataArray.map((errorItem: ErrorNameItem, index: number) => (
-                <ErrorListItem key={`${errorItem.value}-${index}-${pagination.pageIndex}`} errorData={errorItem} />
-              ))}
-            </div>
-            {totalPages > 0 && (
-              <Pagination
-                table={table}
-                data={{ items: errorsDataArray || [], total: totalCount || 0 }}
-                pagination={pagination}
-                setPagination={setPagination}
-                isLoading={isPlaceholderData}
-                itemName={t("errors")}
-              />
-            )}
-          </>
-        ) : (
-          <NothingFound
-            title={t("No error events found")}
-            description={t("Errors will appear here once error tracking is enabled and errors occur on your site.")}
+        <div className="flex flex-wrap items-center gap-1 border-b border-neutral-200 pb-2 dark:border-neutral-800">
+          {tabs.map(item => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setTab(item.id)}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
+                tab === item.id
+                  ? "bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-900"
+                  : "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-850 dark:hover:text-neutral-100"
+              )}
+            >
+              {item.icon}
+              {item.label}
+            </button>
+          ))}
+        </div>
+
+        {tab === "issues" && (
+          <IssuesWorkbench initialRelease={releaseFilter} onClearRelease={() => setReleaseFilter("")} />
+        )}
+        {tab === "releases" && (
+          <ReleasesTab
+            onOpenRelease={rel => {
+              setReleaseFilter(rel);
+              setTab("issues");
+            }}
           />
         )}
+        {tab === "alerts" && <AlertsTab />}
+        {tab === "uptime" && <UptimeTab />}
+        {tab === "browser" && <BrowserErrorsView />}
       </div>
     </DisabledOverlay>
   );

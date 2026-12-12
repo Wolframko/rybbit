@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { DateTime } from "luxon";
 import Stripe from "stripe";
 import { db } from "../../db/postgres/postgres.js";
-import { APPSUMO_TIER_LIMITS, DEFAULT_EVENT_LIMIT, getStripePrices } from "../../lib/const.js";
+import { APPSUMO_TIER_LIMITS, DEFAULT_EVENT_LIMIT, getStripePrices, IS_CLOUD } from "../../lib/const.js";
 import { stripe } from "../../lib/stripe.js";
 import { getAllStripeSubscriptionsByCustomer } from "../../lib/subscriptionUtils.js";
 
@@ -179,8 +179,8 @@ export async function getOrganizationSubscriptions(
 
   // Fetch both Stripe subscriptions and AppSumo licenses in parallel
   const [stripeSubscriptionMap, appsumoLicenseMap] = await Promise.all([
-    fetchSubscriptionsForCustomers(stripeCustomerIds, includeFullDetails),
-    fetchAppSumoLicensesForOrganizations(allOrgIds),
+    fetchSubscriptionsForCustomers(IS_CLOUD ? stripeCustomerIds : new Set(), includeFullDetails),
+    fetchAppSumoLicensesForOrganizations(IS_CLOUD ? allOrgIds : new Set()),
   ]);
 
   // Create organization map with subscription data

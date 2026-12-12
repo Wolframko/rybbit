@@ -41,6 +41,7 @@ import { generateName } from "../../../../components/Avatar";
 import { getUserDisplayName } from "../../../../lib/utils";
 import { UserJourneys } from "./components/UserJourneys";
 import { UserAiActivity } from "./components/UserAiActivity";
+import { UserErrorsActivity } from "./components/UserErrorsActivity";
 import { UserTopPages } from "./components/UserTopPages";
 
 export default function UserPage() {
@@ -217,6 +218,7 @@ export default function UserPage() {
           </div>
           <UserTopPages userId={queryUserId} />
           <UserAiActivity userId={queryUserId} />
+          <UserErrorsActivity userId={queryUserId} />
           <UserJourneys userId={queryUserId} />
           <UserSessions
             key={JSON.stringify([queryUserId, selectedDay, time])}

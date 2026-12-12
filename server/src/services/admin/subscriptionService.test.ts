@@ -32,6 +32,11 @@ vi.mock("../../db/postgres/postgres.js", () => ({
   },
 }));
 
+vi.mock("../../lib/const.js", async importOriginal => ({
+  ...(await importOriginal<typeof import("../../lib/const.js")>()),
+  IS_CLOUD: true,
+}));
+
 vi.mock("../../lib/stripe.js", () => ({
   get stripe() {
     return state.stripeEnabled ? {} : null;

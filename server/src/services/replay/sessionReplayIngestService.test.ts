@@ -76,6 +76,18 @@ describe("SessionReplayIngestService identity", () => {
     mocks.r2Enabled = false;
   });
 
+  it("checks for a new session without charging or inserting an empty replay", async () => {
+    mocks.resolveReplaySession.mockResolvedValueOnce({ sessionId: "old", needsFullSnapshot: true });
+    const result = await new SessionReplayIngestService().recordEvents(
+      42,
+      { ...replayRequest("employee"), events: [] },
+      requestMeta
+    );
+    expect(result).toEqual({ capped: false, needsFullSnapshot: true });
+    expect(mocks.chargeReplaySessionBudget).not.toHaveBeenCalled();
+    expect(mocks.insert).not.toHaveBeenCalled();
+  });
+
   it("separates identified replay users behind a shared proxy", async () => {
     const service = new SessionReplayIngestService();
 

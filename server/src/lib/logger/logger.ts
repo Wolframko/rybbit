@@ -127,7 +127,9 @@ class NonErrorThrown extends Error {
 }
 
 function sanitizeError(error: Error, seen: WeakMap<object, unknown>): Error {
-  const sanitized = Object.create(Object.getPrototypeOf(error)) as Error;
+  // DOMException getters require the native object's internal slots. A prototype-only copy throws inside Pino.
+  const isDomException = error instanceof DOMException || error.constructor?.name === "DOMException";
+  const sanitized = isDomException ? new Error() : (Object.create(Object.getPrototypeOf(error)) as Error);
   seen.set(error, sanitized);
   Object.defineProperties(sanitized, {
     message: { value: error.message, configurable: true, writable: true },

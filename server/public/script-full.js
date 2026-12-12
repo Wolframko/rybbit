@@ -508,9 +508,10 @@
   var SessionReplayRecorder = class {
     constructor(config, userId, sendBatch) {
       this.isRecording = false;
-      // Set once the server reports the session is over its size cap; recording
-      // stays off for the rest of this page.
+      // The server can request a fresh snapshot after a tracked event opens a new session.
       this.capped = false;
+      this.generation = 0;
+      this.lastSessionCheck = -Infinity;
       this.eventBuffer = [];
       // Batches whose send failed, each kept as it was built so a retry after
       // identify(), clearUserId() or a navigation still carries the identity and
@@ -604,10 +605,8 @@
           },
           recordCanvas: false,
           // Always disabled to save disk space
-          checkoutEveryNms: 6e4,
-          // Checkout every 60 seconds
-          checkoutEveryNth: 500,
-          // Checkout every 500 events
+          checkoutEveryNms: 5 * 6e4,
+          checkoutEveryNth: 2500,
           // Use config values with fallbacks to defaults
           blockClass: this.config.sessionReplayBlockClass ?? "rr-block",
           blockSelector: this.config.sessionReplayBlockSelector ?? null,
@@ -630,6 +629,8 @@
       }
     }
     stopRecording() {
+      this.generation++;
+      this.capped = false;
       if (!this.isRecording) {
         return;
       }
@@ -690,8 +691,10 @@
       await Promise.all(batches.map((batch) => this.sendOrRequeue(batch)));
     }
     async sendOrRequeue(batch) {
+      const generation = this.generation;
       try {
         const result = await this.sendBatch(batch);
+        if (generation !== this.generation || !this.isRecording) return;
         if (result?.stopRecording) {
           this.stopForSizeCap();
         } else if (result?.takeFullSnapshot) {
@@ -701,7 +704,7 @@
           this.deferredSnapshotTimer = void 0;
         }
       } catch (error) {
-        if (!this.capped) {
+        if (generation === this.generation && !this.capped) {
           this.requeue(batch);
         }
       }
@@ -744,6 +747,12 @@
     // Unlike stopRecording, drops what's buffered: the server refuses it anyway.
     stopForSizeCap() {
       this.capped = true;
+      this.lastSessionCheck = -Infinity;
+      this.generation++;
+      if (this.deferredSnapshotTimer !== void 0) {
+        clearTimeout(this.deferredSnapshotTimer);
+        this.deferredSnapshotTimer = void 0;
+      }
       if (this.stopRecordingFn) {
         this.stopRecordingFn();
         this.stopRecordingFn = void 0;
@@ -762,6 +771,35 @@
         void this.flushEvents();
       }
       this.userId = userId;
+      if (this.capped) {
+        this.generation++;
+        this.lastSessionCheck = -Infinity;
+      }
+    }
+    // Only a tracked event can start a new analytics session. An empty batch asks whether a fresh
+    // snapshot is needed without recording the DOM while the previous session is capped.
+    async afterTrackedEvent() {
+      if (!this.capped || Date.now() - this.lastSessionCheck < 6e4) return;
+      this.lastSessionCheck = Date.now();
+      const generation = this.generation;
+      try {
+        const result = await this.sendBatch({
+          userId: this.userId,
+          events: [],
+          metadata: {
+            pageUrl: window.location.href,
+            viewportWidth: screen.width,
+            viewportHeight: screen.height,
+            language: navigator.language
+          },
+          _bsm: getBotSignalMask()
+        });
+        if (generation !== this.generation || !this.capped || !result?.takeFullSnapshot) return;
+        this.capped = false;
+        this.generation++;
+        this.startRecording();
+      } catch {
+      }
     }
     // Handle page navigation for SPAs
     onPageChange() {
@@ -966,7 +1004,7 @@
     }
     async sendTrackingData(payload) {
       try {
-        await fetch(`${this.config.analyticsHost}/track`, {
+        const response = await fetch(`${this.config.analyticsHost}/track`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json"
@@ -975,6 +1013,7 @@
           mode: "cors",
           keepalive: true
         });
+        if (response.ok) void this.sessionReplayRecorder?.afterTrackedEvent();
       } catch (error) {
         console.error("Failed to send tracking data:", error);
       }

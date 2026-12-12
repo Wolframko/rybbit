@@ -2,6 +2,33 @@ import { createHash } from "node:crypto";
 import type { Permission } from "@rybbit/shared";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import {
+  checkUptimeMonitorNow,
+  createAlertRule,
+  createUptimeMonitor,
+  deleteAlertRule,
+  deleteReleaseSourceMap,
+  deleteUptimeMonitor,
+  getIssueDetail,
+  getIssuesOverview,
+  getSiteSentryDsn,
+  getUptimeMonitorHistory,
+  ingestSentryEnvelope,
+  ingestSentryStore,
+  listAlertDeliveries,
+  listAlertRules,
+  listIssues,
+  listReleases,
+  listReleaseSourceMaps,
+  listUptimeMonitors,
+  mergeIssues,
+  rotateSiteSentryDsn,
+  testAlertRule,
+  updateAlertRule,
+  updateIssue,
+  updateUptimeMonitor,
+  uploadReleaseSourceMap,
+} from "./errors/index.js";
+import {
   adminMoveSite,
   collectTelemetry,
   deleteAdminApiKey,
@@ -712,11 +739,73 @@ async function aiObservabilityRoutes(fastify: FastifyInstance) {
   );
 }
 
+async function errorTrackingRoutes(fastify: FastifyInstance) {
+  // Sentry-compatible ingest endpoints (Envelope & Store). Raw buffer parser
+  // handles application/x-sentry-envelope, text/plain, gzip, and JSON bodies.
+  await fastify.register(async sentryIngest => {
+    const asBuffer = (_req: FastifyRequest, body: Buffer, done: (err: Error | null, body?: Buffer) => void) =>
+      done(null, body);
+    sentryIngest.addContentTypeParser("*", { parseAs: "buffer" }, asBuffer);
+    sentryIngest.addContentTypeParser("application/json", { parseAs: "buffer" }, asBuffer);
+    sentryIngest.addContentTypeParser("text/plain", { parseAs: "buffer" }, asBuffer);
+
+    const opts = { ...publicRoute, bodyLimit: 10 * 1024 * 1024 };
+    sentryIngest.post("/:siteId/envelope/", opts, ingestSentryEnvelope);
+    sentryIngest.post("/:siteId/envelope", opts, ingestSentryEnvelope);
+    sentryIngest.post("/sentry/:siteId/envelope/", opts, ingestSentryEnvelope);
+    sentryIngest.post("/sentry/:siteId/envelope", opts, ingestSentryEnvelope);
+    sentryIngest.post("/:siteId/store/", opts, ingestSentryStore);
+    sentryIngest.post("/:siteId/store", opts, ingestSentryStore);
+    sentryIngest.post("/sentry/:siteId/store/", opts, ingestSentryStore);
+    sentryIngest.post("/sentry/:siteId/store", opts, ingestSentryStore);
+  });
+
+  // Issues & Error Tracking
+  const issueRead = site("analytics:read", { allowPublic: true, validateTime: false, validateFilters: false });
+  const issueWrite = site("sites:configure", { validateTime: false, validateFilters: false });
+  fastify.get("/sites/:siteId/issues/overview", issueRead, getIssuesOverview);
+  fastify.get("/sites/:siteId/issues", issueRead, listIssues);
+  fastify.get("/sites/:siteId/issues/dsn", issueWrite, getSiteSentryDsn);
+  fastify.post("/sites/:siteId/issues/dsn/rotate", issueWrite, rotateSiteSentryDsn);
+  fastify.get("/sites/:siteId/issues/:issueId", issueRead, getIssueDetail);
+  fastify.patch("/sites/:siteId/issues/:issueId", issueWrite, updateIssue);
+  fastify.put("/sites/:siteId/issues/:issueId", issueWrite, updateIssue);
+  fastify.post("/sites/:siteId/issues/merge", issueWrite, mergeIssues);
+
+  // Releases & Source Maps
+  fastify.get("/sites/:siteId/releases", issueRead, listReleases);
+  fastify.get("/sites/:siteId/releases/:release/sourcemaps", issueRead, listReleaseSourceMaps);
+  // Sourcemap upload also supports CI API key / ingest key auth inside handler.
+  fastify.post(
+    "/sites/:siteId/releases/:release/sourcemaps",
+    { ...publicRoute, bodyLimit: 32 * 1024 * 1024 },
+    uploadReleaseSourceMap
+  );
+  fastify.delete("/sites/:siteId/releases/:release/sourcemaps/:mapId", issueWrite, deleteReleaseSourceMap);
+
+  // Alert Rules & Deliveries
+  fastify.get("/sites/:siteId/alerts", issueRead, listAlertRules);
+  fastify.post("/sites/:siteId/alerts", issueWrite, createAlertRule);
+  fastify.put("/sites/:siteId/alerts/:ruleId", issueWrite, updateAlertRule);
+  fastify.delete("/sites/:siteId/alerts/:ruleId", issueWrite, deleteAlertRule);
+  fastify.post("/sites/:siteId/alerts/:ruleId/test", issueWrite, testAlertRule);
+  fastify.get("/sites/:siteId/alerts/deliveries", issueRead, listAlertDeliveries);
+
+  // Uptime / Synthetic Monitors
+  fastify.get("/sites/:siteId/uptime", issueRead, listUptimeMonitors);
+  fastify.post("/sites/:siteId/uptime", issueWrite, createUptimeMonitor);
+  fastify.put("/sites/:siteId/uptime/:monitorId", issueWrite, updateUptimeMonitor);
+  fastify.delete("/sites/:siteId/uptime/:monitorId", issueWrite, deleteUptimeMonitor);
+  fastify.post("/sites/:siteId/uptime/:monitorId/check", issueWrite, checkUptimeMonitorNow);
+  fastify.get("/sites/:siteId/uptime/:monitorId/history", issueRead, getUptimeMonitorHistory);
+}
+
 // Main API routes plugin - registers all domain plugins
 export async function apiRoutes(fastify: FastifyInstance) {
   fastify.addHook("onRoute", assertRouteAccessDeclared);
   await fastify.register(analyticsRoutes);
   await fastify.register(aiObservabilityRoutes);
+  await fastify.register(errorTrackingRoutes);
   await fastify.register(sessionReplayRoutes);
   await fastify.register(sitesRoutes);
   await fastify.register(organizationsRoutes);

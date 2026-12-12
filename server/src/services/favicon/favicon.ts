@@ -120,6 +120,7 @@ export class FaviconService {
     let pageUrl = new URL(`https://${domain}/`);
     let html = "";
     for (const scheme of ["https:", "http:"]) {
+      if (signal.aborted) return null;
       pageUrl = new URL(`${scheme}//${domain}/`);
       try {
         const page = await fetchPublicHttp(pageUrl, { signal, maxBytes: 1024 * 1024 });
@@ -131,6 +132,7 @@ export class FaviconService {
       }
     }
     for (const url of iconUrls(html, pageUrl)) {
+      if (signal.aborted) return null;
       try {
         const response = await fetchPublicHttp(url, { signal, maxBytes: MAX_ICON_BYTES });
         if (response.status !== 200) continue;

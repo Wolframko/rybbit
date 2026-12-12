@@ -66,9 +66,10 @@ declare global {
 export class SessionReplayRecorder {
   private config: ScriptConfig;
   private isRecording: boolean = false;
-  // Set once the server reports the session is over its size cap; recording
-  // stays off for the rest of this page.
+  // The server can request a fresh snapshot after a tracked event opens a new session.
   private capped: boolean = false;
+  private generation = 0;
+  private lastSessionCheck = -Infinity;
   private stopRecordingFn?: () => void;
   private userId: string;
   private eventBuffer: SessionReplayEvent[] = [];
@@ -183,14 +184,14 @@ export class SessionReplayRecorder {
           });
         },
         recordCanvas: false, // Always disabled to save disk space
-        checkoutEveryNms: 60000, // Checkout every 60 seconds
-        checkoutEveryNth: 500, // Checkout every 500 events
+        checkoutEveryNms: 5 * 60_000,
+        checkoutEveryNth: 2500,
         // Use config values with fallbacks to defaults
-        blockClass: this.config.sessionReplayBlockClass ?? 'rr-block',
+        blockClass: this.config.sessionReplayBlockClass ?? "rr-block",
         blockSelector: this.config.sessionReplayBlockSelector ?? null,
-        ignoreClass: this.config.sessionReplayIgnoreClass ?? 'rr-ignore',
+        ignoreClass: this.config.sessionReplayIgnoreClass ?? "rr-ignore",
         ignoreSelector: this.config.sessionReplayIgnoreSelector ?? null,
-        maskTextClass: this.config.sessionReplayMaskTextClass ?? 'rr-mask',
+        maskTextClass: this.config.sessionReplayMaskTextClass ?? "rr-mask",
         maskAllInputs: this.config.sessionReplayMaskAllInputs ?? true,
         maskInputOptions: this.config.sessionReplayMaskInputOptions ?? { password: true, email: true },
         collectFonts: this.config.sessionReplayCollectFonts ?? true,
@@ -200,7 +201,7 @@ export class SessionReplayRecorder {
 
       // Add custom text masking selectors if configured
       if (this.config.sessionReplayMaskTextSelectors && this.config.sessionReplayMaskTextSelectors.length > 0) {
-        recordingOptions.maskTextSelector = this.config.sessionReplayMaskTextSelectors.join(', ');
+        recordingOptions.maskTextSelector = this.config.sessionReplayMaskTextSelectors.join(", ");
       }
 
       this.stopRecordingFn = window.rrweb.record(recordingOptions);
@@ -213,6 +214,8 @@ export class SessionReplayRecorder {
   }
 
   public stopRecording(): void {
+    this.generation++;
+    this.capped = false;
     if (!this.isRecording) {
       return;
     }
@@ -289,8 +292,10 @@ export class SessionReplayRecorder {
   }
 
   private async sendOrRequeue(batch: SessionReplayBatch): Promise<void> {
+    const generation = this.generation;
     try {
       const result = await this.sendBatch(batch);
+      if (generation !== this.generation || !this.isRecording) return;
       if (result?.stopRecording) {
         this.stopForSizeCap();
       } else if (result?.takeFullSnapshot) {
@@ -301,7 +306,7 @@ export class SessionReplayRecorder {
         this.deferredSnapshotTimer = undefined;
       }
     } catch (error) {
-      if (!this.capped) {
+      if (generation === this.generation && !this.capped) {
         this.requeue(batch);
       }
     }
@@ -352,6 +357,12 @@ export class SessionReplayRecorder {
   // Unlike stopRecording, drops what's buffered: the server refuses it anyway.
   private stopForSizeCap(): void {
     this.capped = true;
+    this.lastSessionCheck = -Infinity;
+    this.generation++;
+    if (this.deferredSnapshotTimer !== undefined) {
+      clearTimeout(this.deferredSnapshotTimer);
+      this.deferredSnapshotTimer = undefined;
+    }
     if (this.stopRecordingFn) {
       this.stopRecordingFn();
       this.stopRecordingFn = undefined;
@@ -376,6 +387,37 @@ export class SessionReplayRecorder {
     }
 
     this.userId = userId;
+    if (this.capped) {
+      this.generation++;
+      this.lastSessionCheck = -Infinity;
+    }
+  }
+
+  // Only a tracked event can start a new analytics session. An empty batch asks whether a fresh
+  // snapshot is needed without recording the DOM while the previous session is capped.
+  public async afterTrackedEvent(): Promise<void> {
+    if (!this.capped || Date.now() - this.lastSessionCheck < 60_000) return;
+    this.lastSessionCheck = Date.now();
+    const generation = this.generation;
+    try {
+      const result = await this.sendBatch({
+        userId: this.userId,
+        events: [],
+        metadata: {
+          pageUrl: window.location.href,
+          viewportWidth: screen.width,
+          viewportHeight: screen.height,
+          language: navigator.language,
+        },
+        _bsm: getBotSignalMask(),
+      });
+      if (generation !== this.generation || !this.capped || !result?.takeFullSnapshot) return;
+      this.capped = false;
+      this.generation++;
+      this.startRecording();
+    } catch {
+      // A later tracked event can check again.
+    }
   }
 
   // Handle page navigation for SPAs

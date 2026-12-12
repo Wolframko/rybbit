@@ -43,7 +43,7 @@ vi.mock("./components/ErrorListItem", () => ({
   ErrorListItem: ({ errorData }: { errorData: ErrorNameItem }) => <div data-testid="error-item">{errorData.value}</div>,
 }));
 
-import Errors from "./page";
+import { BrowserErrorsView } from "./page";
 
 const response = (values: string[]): ErrorNamesPaginatedResponse => ({
   data: values.map(value => ({ value, errorName: "TypeError", count: 3, sessionCount: 2, percentage: 50 })),
@@ -62,9 +62,9 @@ const settled: QueryState = {
 // Load the first page, then switch the query into a refetch state.
 function renderThenRefetch(refetch: Partial<QueryState>) {
   mocks.query = settled;
-  const view = render(<Errors />);
+  const view = render(<BrowserErrorsView />);
   mocks.query = { ...settled, ...refetch };
-  view.rerender(<Errors />);
+  view.rerender(<BrowserErrorsView />);
   return view;
 }
 
@@ -78,7 +78,7 @@ afterEach(cleanup);
 describe("Errors page loading states", () => {
   it("shows the skeleton only while there is nothing to show yet", () => {
     mocks.query = { ...settled, data: undefined, isLoading: true, isFetching: true };
-    render(<Errors />);
+    render(<BrowserErrorsView />);
     expect(screen.getByTestId("skeleton")).toBeTruthy();
     expect(screen.queryAllByTestId("error-item")).toHaveLength(0);
   });
@@ -108,7 +108,7 @@ describe("Errors page loading states", () => {
 describe("Errors page pagination", () => {
   it("starts every scope on page one, including one returned to", () => {
     mocks.query = { ...settled, data: { ...response(["a is undefined"]), totalCount: 100 } };
-    render(<Errors />);
+    render(<BrowserErrorsView />);
     act(() => mocks.setPageIndex(3));
     expect(mocks.page).toBe(4);
 

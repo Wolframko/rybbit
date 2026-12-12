@@ -120,6 +120,9 @@ export class SessionReplayIngestService {
       hasFullSnapshot: events.some(event => Number(event.type) === FULL_SNAPSHOT_EVENT_TYPE),
     });
 
+    // A capped recorder probes after tracking, without sending any DOM data.
+    if (events.length === 0) return { capped: false, needsFullSnapshot };
+
     // Serialize once: the sizes gate the batch before anything is written, and
     // the same strings are what ClickHouse stores.
     const serializedEvents = events.map(event => JSON.stringify(event.data));
@@ -129,7 +132,7 @@ export class SessionReplayIngestService {
     // one Redis call per batch once it's capped.
     const budget = await chargeReplaySessionBudget(siteId, sessionId, batchBytes);
     if (!budget.accepted) {
-      return { capped: true };
+      return needsFullSnapshot ? { capped: false, needsFullSnapshot: true } : { capped: true };
     }
 
     // Check if R2 storage is enabled for cloud deployments
@@ -199,11 +202,7 @@ export class SessionReplayIngestService {
 
     // Update or insert metadata
     if (metadata) {
-      // An events-free batch still carries metadata worth recording, but it has
-      // no timestamps to bound it — anchor those on server time rather than
-      // letting Math.min of nothing produce an epoch-dated row.
-      const nowMs = Date.now();
-      const { startMs, endMs } = events.length > 0 ? timestampRange(events) : { startMs: nowMs, endMs: nowMs };
+      const { startMs, endMs } = timestampRange(events);
       const batchStats: BatchStats = {
         startTime: new Date(startMs),
         endTime: new Date(endMs),
@@ -213,15 +212,7 @@ export class SessionReplayIngestService {
         screenHeight: metadata.viewportHeight || 0,
       };
 
-      await this.updateSessionMetadata(
-        siteId,
-        sessionId,
-        userId,
-        identifiedUserId,
-        metadata,
-        batchStats,
-        requestMeta
-      );
+      await this.updateSessionMetadata(siteId, sessionId, userId, identifiedUserId, metadata, batchStats, requestMeta);
     }
 
     return { capped: false, needsFullSnapshot };

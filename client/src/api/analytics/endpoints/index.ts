@@ -71,6 +71,23 @@ export type {
   ErrorBucketedParams,
 } from "./errors";
 
+// Sentry-compatible Issues, Releases, Alerts & Uptime
+export type {
+  AlertDelivery,
+  AlertRule,
+  BreadcrumbItem,
+  ErrorIssue,
+  IssueDetailResponse,
+  IssueEventDetail,
+  IssuesListResponse,
+  IssuesOverview,
+  ReleaseHealthRow,
+  SiteSentryDsn,
+  SourceMapMeta,
+  StackFrame,
+  UptimeMonitor,
+} from "./issues";
+
 // Goals endpoints
 export { createGoal, updateGoal, deleteGoal } from "./goals";
 export type {

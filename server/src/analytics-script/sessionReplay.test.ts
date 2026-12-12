@@ -99,7 +99,41 @@ describe("SessionReplayRecorder size cap", () => {
     delete window.rrweb;
   });
 
-  it("stops recording for the page when the server reports the cap", async () => {
+  it("resumes only after the server requests a new session snapshot", async () => {
+    emit({ type: 2, data: {}, timestamp: 1_700_000_000_000 });
+    recorder.onPageChange();
+    await vi.waitFor(() => expect(recorder.isActive()).toBe(false));
+    sendBatch.mockResolvedValueOnce({ success: true, takeFullSnapshot: true });
+    await recorder.afterTrackedEvent();
+    expect(sendBatch.mock.calls[1][0].events).toEqual([]);
+    expect(recorder.isActive()).toBe(true);
+    expect(window.rrweb!.record).toHaveBeenCalledTimes(2);
+    expect(window.rrweb!.record).toHaveBeenLastCalledWith(
+      expect.objectContaining({ checkoutEveryNms: 300_000, checkoutEveryNth: 2500 })
+    );
+  });
+
+  it("throttles session checks and ignores a probe that returns after an explicit stop", async () => {
+    emit({ type: 2, data: {}, timestamp: 1_700_000_000_000 });
+    recorder.onPageChange();
+    await vi.waitFor(() => expect(recorder.isActive()).toBe(false));
+    let resume!: () => void;
+    sendBatch.mockReturnValueOnce(
+      new Promise(resolve => {
+        resume = () => resolve({ success: true, takeFullSnapshot: true });
+      })
+    );
+    const pending = recorder.afterTrackedEvent();
+    await recorder.afterTrackedEvent();
+    expect(sendBatch).toHaveBeenCalledTimes(2);
+    recorder.stopRecording();
+    resume();
+    await pending;
+    expect(recorder.isActive()).toBe(false);
+    expect(window.rrweb!.record).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not restart a capped recorder without a new session", async () => {
     emit({ type: 2, data: {}, timestamp: 1_700_000_000_000 });
     recorder.onPageChange();
 

@@ -368,15 +368,21 @@ describe("mcp endpoint", () => {
     expect(result.instructions).toContain("run_query");
   });
 
-  it("lists all 50 tools with output schemas", async () => {
+  it("lists all 56 tools with output schemas", async () => {
     const tools = await listTools(app);
     const names = tools.map(tool => tool.name);
 
-    expect(tools).toHaveLength(50);
+    expect(tools).toHaveLength(56);
     expect(names).toContain("list_sites");
     expect(names).toContain("get_overview");
     expect(names).toContain("get_ai_overview");
     expect(names).toContain("get_ai_trace_detail");
+    expect(names).toContain("list_error_issues");
+    expect(names).toContain("get_error_issue");
+    expect(names).toContain("update_error_issue");
+    expect(names).toContain("get_release_health");
+    expect(names).toContain("get_uptime_status");
+    expect(names).toContain("list_alert_rules");
     expect(names).toContain("get_breakdown");
     expect(names).toContain("analyze_funnel");
     expect(names).toContain("get_sessions");
@@ -419,7 +425,7 @@ describe("mcp endpoint", () => {
 
   it("legacy OAuth grants with only standard scopes stay unrestricted", async () => {
     const tools = await listTools(app, "Bearer oauth_valid_token");
-    expect(tools).toHaveLength(50);
+    expect(tools).toHaveLength(56);
   });
 
   it("partitions tools into reads, writes, and destructive deletes", async () => {
@@ -450,6 +456,7 @@ describe("mcp endpoint", () => {
         "delete_user",
         "identify_user",
         "save_funnel",
+        "update_error_issue",
         "update_goal",
         "update_member_site_access",
         "update_site_config",

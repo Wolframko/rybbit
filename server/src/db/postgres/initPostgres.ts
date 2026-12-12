@@ -1,6 +1,7 @@
 import { asc, eq, sql } from "drizzle-orm";
 import { IS_CLOUD } from "../../lib/const.js";
 import { db } from "./postgres.js";
+import { initializeErrorTrackingPostgresTables } from "./initErrorsTables.js";
 import { user } from "./schema.js";
 import { logger } from "../../lib/logger/logger.js";
 
@@ -13,6 +14,8 @@ export const initPostgres = async () => {
       // Update the oldest user's role to admin
       await db.update(user).set({ role: "admin" }).where(eq(user.id, oldestUser[0].id));
     }
+
+    await initializeErrorTrackingPostgresTables();
 
     // Initialize AppSumo tables in cloud environments only
     if (IS_CLOUD) {

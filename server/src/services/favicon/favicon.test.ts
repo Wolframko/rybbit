@@ -106,4 +106,21 @@ describe("FaviconService", () => {
     vi.advanceTimersByTime(5 * 60 * 1000);
     expect((await service.get("example.com")).icon?.body).toEqual(png);
   });
+
+  it("stops further attempts once the shared timeout aborts with a DOMException", async () => {
+    const controller = new AbortController();
+    const timeoutSpy = vi.spyOn(AbortSignal, "timeout").mockReturnValue(controller.signal);
+    try {
+      fetchMock.mockImplementationOnce(async () => {
+        const err = new DOMException("The operation was aborted due to timeout", "TimeoutError");
+        controller.abort(err);
+        throw err;
+      });
+      const service = new FaviconService();
+      expect((await service.get("timeout.example.com")).icon).toBeNull();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    } finally {
+      timeoutSpy.mockRestore();
+    }
+  });
 });

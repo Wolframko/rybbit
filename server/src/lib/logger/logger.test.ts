@@ -140,6 +140,19 @@ describe("logging runtime", () => {
     expect(structuredContext).not.toHaveProperty("error");
   });
 
+  it("serializes native timeout errors directly and in a cause without invalid native getters", async () => {
+    const { options } = await importLogger("development", "debug");
+    const timeout = new DOMException("timed out", "TimeoutError");
+    for (const failure of [timeout, Object.assign(new Error("wrapper"), { cause: timeout })]) {
+      const [context] = applyLogMethodHook(options, [{ err: failure }, "timeout"]);
+      const err = (context as { err: Error & { cause?: Error } }).err;
+      const nested = (err.cause ?? err) as Error & { code?: number };
+      expect(nested.name).toBe("TimeoutError");
+      expect(nested.code).toBeUndefined();
+      expect(nested.message).toBe("timed out");
+    }
+  });
+
   it("turns non-Error failures into safe errors without logging the thrown value", async () => {
     const { options } = await importLogger("production");
     const [context] = applyLogMethodHook(options, [

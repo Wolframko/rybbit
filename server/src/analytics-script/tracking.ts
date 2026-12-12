@@ -257,7 +257,7 @@ export class Tracker {
 
   async sendTrackingData(payload: TrackingPayload): Promise<void> {
     try {
-      await fetch(`${this.config.analyticsHost}/track`, {
+      const response = await fetch(`${this.config.analyticsHost}/track`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -266,6 +266,7 @@ export class Tracker {
         mode: "cors",
         keepalive: true,
       });
+      if (response.ok) void this.sessionReplayRecorder?.afterTrackedEvent();
     } catch (error) {
       console.error("Failed to send tracking data:", error);
     }

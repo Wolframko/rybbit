@@ -33,6 +33,8 @@ export const UTC_TIME_COLUMNS = {
     { name: "start_time", type: "DateTime64(3, 'UTC')" },
     { name: "end_time", type: "DateTime64(3, 'UTC')" },
   ],
+  error_events: [{ name: "timestamp", type: "DateTime64(3, 'UTC')" }],
+  uptime_checks: [{ name: "timestamp", type: "DateTime64(3, 'UTC')" }],
   // Cloud only.
   hourly_events_by_site_mv_target: EVENT_HOUR,
   // LITE_DASHBOARD only.

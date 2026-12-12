@@ -3,6 +3,7 @@ import { RybbitApiClient } from "../apiClient.js";
 import { registerAiTools } from "./ai.js";
 import { registerAnalyticsTools } from "./analytics.js";
 import { registerAnnotationTools } from "./annotations.js";
+import { registerErrorTrackingTools } from "./errors.js";
 import { registerFunnelTools } from "./funnels.js";
 import { registerGoalTools } from "./goals.js";
 import { registerOrganizationTools } from "./organizations.js";
@@ -21,6 +22,7 @@ export function registerTools(server: McpServer, api: RybbitApiClient, config: T
   registerSiteTools(server, api, guard, allowed);
   registerAnalyticsTools(server, api, guard, allowed);
   registerAiTools(server, api, guard, allowed);
+  registerErrorTrackingTools(server, api, guard, allowed);
   registerGoalTools(server, api, guard, allowed);
   registerFunnelTools(server, api, guard, allowed);
   registerSegmentTools(server, api, guard, allowed);

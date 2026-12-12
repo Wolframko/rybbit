@@ -4,6 +4,7 @@ import { clickhouseInitLogger } from "./initUtils.js";
 import { initializeAiTables } from "./schema/ai.js";
 import { initializeCloudTables } from "./schema/cloud.js";
 import { initializeCoreTables } from "./schema/core.js";
+import { initializeErrorTables } from "./schema/errors.js";
 import { initializeLiteDashboardMVs } from "./schema/liteDashboard.js";
 import { provisionQueryUser } from "./queryUser.js";
 
@@ -26,6 +27,7 @@ export const initializeClickhouse = async () => {
 
   await initializeCoreTables();
   await initializeAiTables();
+  await initializeErrorTables();
 
   if (IS_CLOUD) {
     await initializeCloudTables();

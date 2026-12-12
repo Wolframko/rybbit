@@ -21,6 +21,9 @@ import { logger } from "./lib/logger/logger.js";
 import { registerRequestLogging } from "./lib/logger/requestLogging.js";
 import { botEventQueue, botObservationQueue } from "./services/tracker/botBlocking/botEventQueue.js";
 import { aiObservationQueue } from "./services/ai/aiObservationQueue.js";
+import { alertService } from "./services/alerts/alertService.js";
+import { errorEventQueue, uptimeCheckQueue } from "./services/errors/errorEventQueue.js";
+import { uptimeService } from "./services/uptime/uptimeService.js";
 import { identityBackfillQueue } from "./services/tracker/identityBackfillQueue.js";
 import { pageviewQueue } from "./services/tracker/pageviewQueue.js";
 import { lifecycleEmailService } from "./services/lifecycleEmails/lifecycleEmailService.js";
@@ -186,6 +189,8 @@ const start = async () => {
       telemetryService.startTelemetryCron();
       usageService.startUsageCheckCron();
       unclaimedSiteCleanupService.startCleanupCron();
+      alertService.start();
+      uptimeService.start();
       if (IS_CLOUD && process.env.NODE_ENV !== "development") {
         weeklyReportService.startWeeklyReportCron();
         lifecycleEmailService.startLifecycleCron();
@@ -227,6 +232,8 @@ const shutdown = async (signal: string) => {
 
   try {
     unclaimedSiteCleanupService.stopCleanupCron();
+    alertService.stop();
+    uptimeService.stop();
     // Stop accepting new connections
     await server.close();
     server.log.info("Server closed");
@@ -239,6 +246,8 @@ const shutdown = async (signal: string) => {
       botEventQueue.drain(),
       botObservationQueue.drain(),
       aiObservationQueue.drain(),
+      errorEventQueue.drain(),
+      uptimeCheckQueue.drain(),
     ]);
     await identityBackfillQueue.drainCompletely();
 
